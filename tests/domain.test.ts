@@ -1,0 +1,79 @@
+import { describe, it, expect } from 'vitest';
+import { parseQuickAdd } from '../src/shared/nlp';
+import { nextDueDate } from '../src/shared/recurrence';
+import { resolveDate } from '../src/shared/date';
+import { extractTodosLocally } from '../src/main/local-extract';
+import { parseCalendarLocally } from '../src/main/local-calendar';
+import { currentWeekInfo } from '../src/main/calendar-service';
+import { parseBatchText } from '../src/shared/batch-import';
+
+const NOW = new Date(2026, 11, 1); // 2026-12-01 周二
+
+describe('日期解析', () => {
+  it('解析绝对日期', () => {
+    expect(resolveDate('请于12月5日前提交', NOW)).toBe('2026-12-05');
+    expect(resolveDate('2027年1月10日', NOW)).toBe('2027-01-10');
+  });
+  it('解析相对日期', () => {
+    expect(resolveDate('明天交材料', NOW)).toBe('2026-12-02');
+    expect(resolveDate('下周一开会', NOW)).toBe('2026-12-07');
+    expect(resolveDate('月底总结', NOW)).toBe('2026-12-31');
+  });
+});
+
+describe('自然语言速记', () => {
+  it('解析标题/日期/分类/优先级', () => {
+    const r = parseQuickAdd('周五下午交月考成绩 #教务 !高', NOW);
+    expect(r.dueDate).toBe('2026-12-04');
+    expect(r.category).toBe('教务');
+    expect(r.priority).toBe('high');
+    expect(r.title).toContain('月考成绩');
+    expect(r.note).toBe('下午');
+  });
+});
+
+describe('批量导入', () => {
+  it('解析表格粘贴文本', () => {
+    const rows = parseBatchText('提交本月教案\t11月27日\t教务\t高\n月考监考\t12月5日\t教学\t普通');
+    expect(rows.length).toBe(2);
+    expect(rows[0].title).toContain('提交本月教案');
+    expect(rows[0].dueDate).toBe('2026-11-27');
+    expect(rows[0].category).toBe('教务');
+    expect(rows[0].priority).toBe('high');
+  });
+});
+
+describe('周期规则', () => {
+  it('按天/周/月推进', () => {
+    expect(nextDueDate('2026-12-01', 'daily')).toBe('2026-12-02');
+    expect(nextDueDate('2026-12-01', 'weekly')).toBe('2026-12-08');
+    expect(nextDueDate('2026-12-01', 'monthly')).toBe('2027-01-01');
+    expect(nextDueDate('2026-12-04', 'workday')).toBe('2026-12-07');
+  });
+  it('跳过指定日期', () => {
+    expect(nextDueDate('2026-12-01', 'weekly', ['2026-12-08'])).toBe('2026-12-15');
+  });
+});
+
+describe('本地事项提取', () => {
+  it('从通知文本提取两条待办', () => {
+    const items = extractTodosLocally('请于11月27日前提交本月教案。下周一前完成月考成绩录入。');
+    expect(items.length).toBe(2);
+    expect(items[0].title).toContain('提交本月教案');
+    expect(items[0].dueDate).toBe('2026-11-27');
+    expect(items[1].dueDate).toBe('2026-12-07');
+  });
+});
+
+describe('校历解析与周次', () => {
+  it('解析样例校历文本', () => {
+    const sample = `浙江省机电技师学院 2026学年第一学期校历 信息技术系 2026年9月 周别 日 一 二 三 四 五 六 备 注 一 30 31 9月1日 2 3 4 5 教职工报到 二 6 7 8 9 10 11 12 三 13 14 15 16 17 18 19`;
+    const cal = parseCalendarLocally(sample);
+    expect(cal.weeks.length).toBe(3);
+    expect(cal.weeks[0].startDate).toBe('2026-08-30');
+    expect(cal.weeks[0].endDate).toBe('2026-09-05');
+    const info = currentWeekInfo(cal, new Date(2026, 8, 2));
+    expect(info.week.week).toBe(1);
+    expect(info.inSemester).toBe(true);
+  });
+});

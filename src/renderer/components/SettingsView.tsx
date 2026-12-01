@@ -1,0 +1,152 @@
+import { useRef, useState } from 'react';
+import { api } from '../api';
+import { BACKGROUND_STYLES, DEFAULT_SETTINGS, SCREENSHOT_HOTKEYS, type Settings } from '../../shared/types';
+import { useI18n } from '../hooks/useI18n';
+import {
+  BellIcon, CalendarIcon, DownloadIcon, ImageIcon, MonitorIcon, MoonIcon,
+  RepeatIcon, RobotIcon, ScanIcon, SettingsIcon, UploadIcon,
+} from './Icons';
+
+interface Props { settings: Settings; onChange(s: Settings): void; onReload(): void; }
+
+type Group = 'ai' | 'appearance' | 'capture' | 'reminder' | 'data';
+
+export default function SettingsView({ settings, onChange, onReload }: Props) {
+  const t = useI18n();
+  const [s, setLocal] = useState<Settings>(settings);
+  const [msg, setMsg] = useState('');
+  const [open, setOpen] = useState<Record<Group, boolean>>({ ai: true, appearance: true, capture: true, reminder: true, data: true });
+  const imageRef = useRef<HTMLInputElement>(null);
+
+  const update = (patch: Partial<Settings>) => setLocal(prev => ({ ...prev, ...patch }));
+  const toggleGroup = (g: Group) => setOpen(o => ({ ...o, [g]: !o[g] }));
+
+  const save = async () => {
+    const saved = await api().setSettings(s);
+    onChange(saved); setMsg(t('settingsSaved')); setTimeout(() => setMsg(''), 2000);
+  };
+
+  const onImage = (file: File) => {
+    const img = new Image(); const reader = new FileReader();
+    reader.onload = () => {
+      img.onload = () => {
+        const max = 1400; const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(img.width * scale); canvas.height = Math.round(img.height * scale);
+        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height);
+        update({ backgroundImage: canvas.toDataURL('image/jpeg', 0.78), backgroundStyle: 'custom' });
+        setMsg('背景图片已就绪，点"保存设置"生效');
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const doExport = async () => { if (await api().exportData()) setMsg('备份已导出'); };
+  const doImport = async () => { if (await api().importData()) { setMsg('数据已恢复'); onReload(); } };
+  const doImportCalendar = async () => {
+    setMsg('正在解析周期计划，请稍候...');
+    try {
+      const cal = await api().importCalendarPdf();
+      if (cal) { await api().setCalendar(cal); setMsg(`周期计划已更新：${cal.name}（${cal.weeks.length} 周）`); onReload(); }
+      else setMsg('已取消导入');
+    } catch (e: any) { setMsg(e.message || '周期计划导入失败'); }
+  };
+
+  const section = (g: Group, icon: React.ReactNode, title: string, content: React.ReactNode) => (
+    <div className="card settings-group">
+      <button className="settings-group-head" aria-expanded={open[g]} onClick={() => toggleGroup(g)}>
+        <span>{icon}{title}</span><span className={`chevron ${open[g] ? 'open' : ''}`}>▾</span>
+      </button>
+      {open[g] && <div className="settings-group-body">{content}</div>}
+    </div>
+  );
+
+  return (
+    <>
+      <div className="content-header">
+        <h2>{t('settings')}</h2>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost" onClick={() => { setLocal(DEFAULT_SETTINGS); setMsg('已恢复默认，点"保存设置"生效'); }}>恢复默认</button>
+          <button className="btn btn-primary" onClick={save}>保存设置</button>
+        </div>
+      </div>
+      {msg && <div className="notice success">{msg}</div>}
+
+      {section('ai', <RobotIcon size={16} /> , t('ai'), <>
+        <div className="setting-row"><div><div className="setting-label">API 地址</div><div className="setting-desc">兼容 OpenAI 格式的服务；不填也能用本地识别</div></div><input type="text" value={s.aiBaseUrl} onChange={e => update({ aiBaseUrl: e.target.value })} /></div>
+        <div className="setting-row"><div><div className="setting-label">API 密钥</div><div className="setting-desc">可选；填写后智能录入与周期计划解析优先用 AI，失败自动降级</div></div><input type="password" value={s.aiApiKey} onChange={e => update({ aiApiKey: e.target.value })} placeholder="sk-..." /></div>
+        <div className="setting-row"><div><div className="setting-label">模型名称</div><div className="setting-desc">需支持图片识别的模型才能解析截图</div></div><input type="text" value={s.aiModel} onChange={e => update({ aiModel: e.target.value })} /></div>
+        <div className="notice error" style={{ marginBottom: 0 }}>开启 AI 后，截图与文字会发送到你配置的第三方服务。密钥使用系统加密存储，且默认不启用 AI。</div>
+        <div className="setting-row"><div><div className="setting-label">我同意发送内容到 AI 服务</div><div className="setting-desc">未勾选时始终使用本地 OCR 与本地提取，不联网</div></div><div className={`toggle ${s.aiConsent ? 'on' : ''}`} role="switch" aria-checked={s.aiConsent} onClick={() => update({ aiConsent: !s.aiConsent })} /></div>
+        <div className="setting-row"><div><div className="setting-label">{t('extractRules')}</div><div className="setting-desc">JSON 格式：分类关键词、高/低优先级关键词；留空使用默认规则</div></div></div>
+        <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 11, fontFamily: 'monospace' }} />
+      </>)}
+
+      {section('appearance', <MonitorIcon size={16} />, t('appearance'), <>
+        <div className="setting-row"><div><div className="setting-label">背景透明度</div><div className="setting-desc">仅卡片背景变透明，文字始终清晰</div></div><input type="range" className="range" min="0.2" max="1" step="0.05" value={s.opacity} onChange={e => { const v = Number(e.target.value); update({ opacity: v }); api().setWidgetOpacity(v); }} /></div>
+        <div className="setting-row"><div><div className="setting-label">内容密度</div><div className="setting-desc">紧凑适合小屏，标准更易读</div></div><select value={s.density} onChange={e => update({ density: e.target.value as Settings['density'] })}><option value="standard">标准</option><option value="compact">紧凑</option></select></div>
+        <div className="setting-row"><div><div className="setting-label">小窗宽度</div><div className="setting-desc">宽屏可显示更长的标题与备注</div></div><select value={s.widgetSize} onChange={e => update({ widgetSize: e.target.value as Settings['widgetSize'] })}><option value="standard">标准 272px</option><option value="wide">宽屏 340px</option></select></div>
+        <div className="setting-row"><div><div className="setting-label">界面语言</div><div className="setting-desc">基础界面语言（词条逐步覆盖）</div></div><select value={s.locale} onChange={e => update({ locale: e.target.value as Settings['locale'] })}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></div>
+        <div className="form-group stacked" style={{ marginTop: 10 }}>
+          <label>背景风格</label>
+          <div className="theme-grid">
+            {BACKGROUND_STYLES.map(item => (
+              <button key={item.value} className={`theme-swatch swatch-${item.value} ${s.backgroundStyle === item.value ? 'selected' : ''}`} onClick={() => update({ backgroundStyle: item.value })}>
+                <span className="theme-preview" /><span className="theme-name">{item.label}</span><span className="theme-hint">{item.hint}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+        <div className="setting-row"><div><div className="setting-label">自定义背景图片</div><div className="setting-desc">自动压缩；蒙层颜色跟随主题</div></div><div style={{ display: 'flex', gap: 8 }}>
+          <input ref={imageRef} type="file" accept="image/*" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && onImage(e.target.files[0])} />
+          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => imageRef.current?.click()}><ImageIcon size={13} />选择图片</button>
+          {s.backgroundImage && <button className="btn btn-ghost" onClick={() => update({ backgroundImage: '', backgroundStyle: 'frost' })}>清除</button>}
+        </div></div>
+        <div className="setting-row"><div><div className="setting-label"><MoonIcon size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> 夜读模式</div><div className="setting-desc">选择"夜读黑"主题即可深色护眼</div></div><button className="btn btn-ghost" onClick={() => update({ backgroundStyle: s.backgroundStyle === 'night' ? 'frost' : 'night' })}>{s.backgroundStyle === 'night' ? '切回浅色' : '切换夜读黑'}</button></div>
+      </>)}
+
+      {section('capture', <ScanIcon size={16} />, t('capture'), <>
+        <div className="setting-row"><div><div className="setting-label">截图快捷键</div><div className="setting-desc">任意界面唤起框选截图</div></div><select value={s.screenshotHotkey} onChange={e => update({ screenshotHotkey: e.target.value })}>{SCREENSHOT_HOTKEYS.map(h => <option key={h.value} value={h.value}>{h.label}</option>)}</select></div>
+        <div className="setting-row"><div><div className="setting-label">实时画面截图</div><div className="setting-desc">开启后在框选完成时抓取实时屏幕（可捕捉悬浮提示）；默认使用预抓取画面避免灰屏</div></div><div className={`toggle ${s.realtimeCapture ? 'on' : ''}`} role="switch" aria-checked={s.realtimeCapture} onClick={() => update({ realtimeCapture: !s.realtimeCapture })} /></div>
+        <div className="setting-row"><div><div className="setting-label">{t('ocrFallback')}</div><div className="setting-desc">优先使用 Windows 内置中文 OCR；失败时自动切换到 Tesseract（首次使用需联网下载语言包）</div></div></div>
+      </>)}
+
+      {section('reminder', <BellIcon size={16} />, t('reminder'), <>
+        <div className="setting-row"><div><div className="setting-label">每日汇总提醒</div><div className="setting-desc">每天定时弹出当日待办</div></div><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="time" value={s.dailyReminderTime} onChange={e => update({ dailyReminderTime: e.target.value })} /><div className={`toggle ${s.dailyReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.dailyReminderEnabled} onClick={() => update({ dailyReminderEnabled: !s.dailyReminderEnabled })} /></div></div>
+        <div className="setting-row"><div><div className="setting-label">每周汇总提醒</div><div className="setting-desc">每周一弹出本周工作安排</div></div><div className={`toggle ${s.weeklyReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.weeklyReminderEnabled} onClick={() => update({ weeklyReminderEnabled: !s.weeklyReminderEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">临界提醒（按事项）</div><div className="setting-desc">事项在今天/明天截止时单独提醒一次，避免漏做</div></div><div className={`toggle ${s.criticalReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.criticalReminderEnabled} onClick={() => update({ criticalReminderEnabled: !s.criticalReminderEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">系统计划任务提醒</div><div className="setting-desc">通过 Windows 任务计划程序在软件未运行时也能提醒；需以当前用户权限注册，关闭时会自动注销任务</div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+          <div className={`toggle ${s.systemReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.systemReminderEnabled} onClick={async () => {
+            const next = !s.systemReminderEnabled;
+            update({ systemReminderEnabled: next });
+            if (next) { const r = await api().registerSystemReminder(); setMsg(r.message); if (!r.ok) update({ systemReminderEnabled: false }); }
+            else { await api().unregisterSystemReminder(); setMsg('系统计划任务已注销'); }
+          }} />
+        </div></div>
+        <div className="setting-row"><div><div className="setting-label">弹窗提醒</div><div className="setting-desc">以独立弹窗呈现，带"知道了 / 稍后提醒"</div></div><div className={`toggle ${s.popupReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.popupReminderEnabled} onClick={() => update({ popupReminderEnabled: !s.popupReminderEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label"><RepeatIcon size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> 提醒重复</div><div className="setting-desc">按间隔反复提醒，直到点击"知道了"（这是提醒重复，不是任务重复）</div></div><div className={`toggle ${s.repeatReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.repeatReminderEnabled} onClick={() => update({ repeatReminderEnabled: !s.repeatReminderEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">重复间隔（分钟）</div><div className="setting-desc">范围 1–120 分钟</div></div><input type="text" inputMode="numeric" value={s.repeatIntervalMinutes} onChange={e => update({ repeatIntervalMinutes: Math.max(1, Math.min(120, parseInt(e.target.value) || 1)) })} style={{ width: 100 }} /></div>
+        <div className="setting-row"><div><div className="setting-label">提示音</div><div className="setting-desc">内置三档音量音效</div></div><div className={`toggle ${s.soundEnabled ? 'on' : ''}`} role="switch" aria-checked={s.soundEnabled} onClick={() => update({ soundEnabled: !s.soundEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">音量</div><div className="setting-desc">低 / 中 / 高三档</div></div><input type="range" className="range" min="0" max="1" step="0.05" value={s.soundVolume} onChange={e => update({ soundVolume: Number(e.target.value) })} /></div>
+      </>)}
+
+      {section('data', <SettingsIcon size={16} />, t('weekPlan') + '与数据', <>
+        <div className="setting-row"><div><div className="setting-label"><CalendarIcon size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> 导入周期计划</div><div className="setting-desc">导入 PDF；优先 AI 解析，失败自动本地解析，不影响待办</div></div><button className="btn btn-ghost" onClick={doImportCalendar}>选择 PDF 导入</button></div>
+        <div className="setting-row"><div><div className="setting-label">开机自启动</div><div className="setting-desc">开机后自动运行本软件</div></div><div className={`toggle ${s.autoLaunch ? 'on' : ''}`} role="switch" aria-checked={s.autoLaunch} onClick={() => update({ autoLaunch: !s.autoLaunch })} /></div>
+        <div className="setting-row"><div><div className="setting-label">数据备份</div><div className="setting-desc">导入时可选择"合并"或"覆盖"，避免误覆盖</div></div><div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={doExport}><DownloadIcon size={13} />导出备份</button>
+          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={doImport}><UploadIcon size={13} />导入恢复</button>
+        </div></div>
+        <div className="setting-row"><div><div className="setting-label">日历导出</div><div className="setting-desc">导出 .ics 文件，可导入系统日历</div></div><button className="btn btn-ghost" onClick={async () => setMsg(await api().exportIcs() ? 'ICS 已导出' : '已取消')}>导出 ICS</button></div>
+        <div className="setting-row"><div><div className="setting-label">运行日志</div><div className="setting-desc">导出本地日志用于排查问题</div></div><button className="btn btn-ghost" onClick={async () => setMsg(await api().exportLogs() ? '日志已导出' : '已取消')}>导出日志</button></div>
+        <div className="setting-row"><div><div className="setting-label">{t('updateUrl')}</div><div className="setting-desc">填写包含 latest.yml 与安装包的静态目录 URL；保存后即可检查更新</div></div><input type="text" value={s.updateUrl} onChange={e => update({ updateUrl: e.target.value })} placeholder="https://example.com/updates/" /></div>
+        <div className="setting-row"><div><div className="setting-label">启动自动检查更新</div><div className="setting-desc">打包后启动自动向 GitHub Releases 或自定义更新源检查</div></div><div className={`toggle ${s.autoCheckUpdate ? 'on' : ''}`} role="switch" aria-checked={s.autoCheckUpdate} onClick={() => update({ autoCheckUpdate: !s.autoCheckUpdate })} /></div>
+        <div className="setting-row"><div><div className="setting-label">检查更新</div><div className="setting-desc">留空则使用 GitHub Releases；代码签名需通过环境变量 CSC_LINK / CSC_PASSWORD 配置</div></div><button className="btn btn-ghost" onClick={async () => setMsg(await api().checkForUpdates())}>检查更新</button></div>
+        <div className="setting-row"><div><div className="setting-label">{t('telemetry')}</div><div className="setting-desc">仅在同意后向下面端点发送事件；留空则只写本地日志</div></div><div className={`toggle ${s.telemetryEnabled ? 'on' : ''}`} role="switch" aria-checked={s.telemetryEnabled} onClick={() => update({ telemetryEnabled: !s.telemetryEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">{t('telemetryEndpoint')}</div><div className="setting-desc">可选；接收 POST JSON 的 URL</div></div><input type="text" value={s.telemetryEndpoint} onChange={e => update({ telemetryEndpoint: e.target.value })} placeholder="https://..." /></div>
+        <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新查看 3 步使用提示</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('下次启动将显示引导'); }}>重看引导</button></div>
+      </>)}
+    </>
+  );
+}

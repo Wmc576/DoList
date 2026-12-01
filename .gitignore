@@ -1,0 +1,11 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+.superpowers/
+*.log
+*.tmp
+.env
+.env.*
+.DS_Store
+Thumbs.db

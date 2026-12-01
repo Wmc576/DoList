@@ -1,0 +1,58 @@
+import type { Locale } from './types';
+
+const dict: Record<Locale, Record<string, string>> = {
+  'zh-CN': {
+    appTitle: '校园待办提醒', todos: '我的待办', smart: '智能录入', calendar: '效率视图', settings: '设置', notifications: '提醒历史',
+    add: '新建事项', addShort: '添加', title: '事项标题', dueDate: '截止日期', category: '分类', priority: '优先级',
+    repeat: '重复', none: '不重复', daily: '每天', weekly: '每周', monthly: '每月', note: '备注', subtasks: '子任务',
+    today: '今日聚焦', todayFocus: '今天要做（含逾期）', all: '全部', week: '本周', overdue: '逾期', done: '已完成',
+    search: '搜索标题、备注、分类、子任务…', empty: '这里空空如也', loadMore: '加载更多', undo: '撤销', edit: '编辑', del: '删除', pin: '固定到小窗', unpin: '取消固定',
+    quickAdd: '快速添加', editing: '编辑事项', save: '保存修改', cancel: '取消',
+    smartScan: '智能扫描', scanning: '扫描中', screenshot: '截图', clipboard: '读取剪贴板', pickImage: '选择图片', startRecognize: '开始识别',
+    confirmSave: '确认保存全部', scanResult: '扫描结果 · 勾选后保存', weekNote: '周期备注', weekTodos: '本周待办', currentWeek: '当前周', prevWeek: '上一周', nextWeek: '下一周',
+    ai: 'AI 服务（可选：提升识别准确度）', appearance: '外观与排版', capture: '截图与识别', reminder: '提醒', data: '校历与数据',
+    apiUrl: 'API 地址', apiKey: 'API 密钥', model: '模型名称', aiConsent: '我同意发送内容到 AI 服务', density: '内容密度', widgetSize: '小窗宽度', locale: '界面语言',
+    standard: '标准', compact: '紧凑', wide: '宽屏', light: '浅色', night: '夜读黑', opacity: '背景透明度', customBg: '自定义背景图片', edgeSnap: '贴边隐藏',
+    hotkey: '截图快捷键', realtime: '实时画面截图', dailyReminder: '每日汇总提醒', weeklyReminder: '每周汇总提醒', critical: '临界提醒（按事项）', popup: '弹窗提醒',
+    repeatReminder: '提醒重复', interval: '重复间隔（分钟）', sound: '提示音', volume: '音量', systemTask: '系统计划任务提醒',
+    changeCalendar: '更换校历', autoLaunch: '开机自启动', backup: '数据备份', export: '导出备份', import: '导入恢复', exportIcs: '导出 ICS', exportLogs: '导出日志', update: '检查更新',
+    resetDefault: '恢复默认', saveSettings: '保存设置', onboarding: '欢迎使用校园待办提醒', startUse: '开始使用',
+    welcome1: '一键智能扫描', welcome1Text: '点击小窗的"智能扫描"，框选学校通知，自动识别文字并提取事项。',
+    welcome2: '固定重要卡片', welcome2Text: '点卡片上的图钉，把最重要的事项固定到桌面小窗；卡片可拖动排序、展开查看详情。',
+    welcome3: '切换主题与背景', welcome3Text: '点小窗右上角调色板切换 7 套纯色主题（含夜读黑）；设置里还能选自定义图片背景、提醒和开机自启。',
+    tomorrow: '明天', weekLater: '本周稍后', onceKeep: '仅本次完成（保留重复）', endRepeat: '结束重复', skipOnce: '跳过本次', seriesNext: '完成并生成下次',
+    batchImport: '批量导入', batchHint: '支持从表格复制后粘贴（Tab 或逗号分隔），或选择 CSV / TXT 文件。', batchSave: '批量保存', weekGoal: '本周目标', editGoal: '编辑',
+    extractRules: '本地提取规则', ocrFallback: 'OCR 降级', updateUrl: '更新源地址', telemetry: '匿名崩溃统计', telemetryEndpoint: '统计端点',
+    handled: '已处理', lowConfidence: '低置信度，请核对', settingsSaved: '设置已保存', restoredDefault: '已恢复默认', resetToday: '重看引导',
+    weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '周期计划', workday: '工作日',
+  },
+  'en-US': {
+    appTitle: 'Campus Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'Efficiency', settings: 'Settings', notifications: 'Reminders',
+    add: 'New Todo', addShort: 'Add', title: 'Title', dueDate: 'Due date', category: 'Category', priority: 'Priority',
+    repeat: 'Repeat', none: 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', note: 'Note', subtasks: 'Subtasks',
+    today: 'Today', todayFocus: 'Today (incl. overdue)', all: 'All', week: 'This Week', overdue: 'Overdue', done: 'Done',
+    search: 'Search title, note, category, subtasks…', empty: 'Nothing here', loadMore: 'Load more', undo: 'Undo', edit: 'Edit', del: 'Delete', pin: 'Pin to widget', unpin: 'Unpin',
+    quickAdd: 'Quick add', editing: 'Edit todo', save: 'Save', cancel: 'Cancel',
+    smartScan: 'Smart Scan', scanning: 'Scanning', screenshot: 'WeChat-style capture', clipboard: 'Read clipboard', pickImage: 'Choose image', startRecognize: 'Start recognition',
+    confirmSave: 'Save all', scanResult: 'Scan result · select to save', weekNote: 'Cycle note', weekTodos: 'Week todos', currentWeek: 'Current week', prevWeek: 'Previous', nextWeek: 'Next',
+    ai: 'AI service (optional)', appearance: 'Appearance', capture: 'Capture & recognition', reminder: 'Reminders', data: 'Calendar & data',
+    apiUrl: 'API URL', apiKey: 'API key', model: 'Model', aiConsent: 'I agree to send content to AI service', density: 'Density', widgetSize: 'Widget width', locale: 'Language',
+    standard: 'Standard', compact: 'Compact', wide: 'Wide', light: 'Light', night: 'Night', opacity: 'Background opacity', customBg: 'Custom background image', edgeSnap: 'Edge snap',
+    hotkey: 'Screenshot hotkey', realtime: 'Realtime capture', dailyReminder: 'Daily summary', weeklyReminder: 'Weekly summary', critical: 'Critical reminders', popup: 'Popup reminder',
+    repeatReminder: 'Repeat reminder', interval: 'Interval (min)', sound: 'Sound', volume: 'Volume', systemTask: 'System scheduled reminders',
+    changeCalendar: 'Change calendar', autoLaunch: 'Start at login', backup: 'Backup', export: 'Export', import: 'Import', exportIcs: 'Export ICS', exportLogs: 'Export logs', update: 'Check updates',
+    resetDefault: 'Reset default', saveSettings: 'Save settings', onboarding: 'Welcome', startUse: 'Get started',
+    welcome1: 'One-click smart scan', welcome1Text: 'Click Smart Scan in the widget, select an area, and todos are extracted automatically.',
+    welcome2: 'Pin important cards', welcome2Text: 'Use the pin icon to show important todos in the widget; drag to reorder and expand for details.',
+    welcome3: 'Switch themes', welcome3Text: 'Use the palette icon to switch 7 themes including Night; choose a custom image background in Settings.',
+    tomorrow: 'Tomorrow', weekLater: 'Later this week', onceKeep: 'Complete once (keep repeat)', endRepeat: 'End repeat', skipOnce: 'Skip once', seriesNext: 'Complete & create next',
+    batchImport: 'Batch import', batchHint: 'Paste table text (Tab/comma separated) or choose a CSV/TXT file.', batchSave: 'Save batch', weekGoal: 'Week goal', editGoal: 'Edit',
+    extractRules: 'Local extraction rules', ocrFallback: 'OCR fallback', updateUrl: 'Update URL', telemetry: 'Anonymous crash stats', telemetryEndpoint: 'Telemetry endpoint',
+    handled: 'Handled', lowConfidence: 'Low confidence, please verify', settingsSaved: 'Settings saved', restoredDefault: 'Restored default', resetToday: 'Replay guide',
+    weekRhythm: 'Weekly rhythm', completionRate: 'Completion', dayTodos: 'Todos on this day', noDayTodos: 'No todos for this day', weekPlan: 'Cycle plan', workday: 'Weekdays',
+  },
+};
+
+export function translator(locale: Locale) {
+  return (key: string) => dict[locale]?.[key] ?? dict['zh-CN'][key] ?? key;
+}
