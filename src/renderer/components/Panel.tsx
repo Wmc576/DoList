@@ -8,7 +8,7 @@ import SmartInputView from './SmartInputView';
 import Onboarding from './Onboarding';
 import NotificationsView from './NotificationsView';
 import { translator } from '../../shared/i18n';
-import { BellIcon, CalendarIcon, CheckListIcon, CloseIcon, MinusIcon, ScanIcon, SettingsIcon, TrashIcon } from './Icons';
+import { BellIcon, CalendarIcon, CheckListIcon, CloseIcon, GithubIcon, MinusIcon, ScanIcon, SettingsIcon, TrashIcon } from './Icons';
 
 type View = 'todos' | 'calendar' | 'settings' | 'smart-input' | 'quick-add' | 'notifications';
 
@@ -71,6 +71,10 @@ export default function Panel() {
     } : undefined}>
       <div className="titlebar">
         <h1><span className="app-mark"><CheckListIcon size={13} /></span>{t('appTitle')}</h1>
+        <div className="titlebar-credit" role="button" aria-label="查看 GitHub 仓库" title="GitHub · Wmc576/DoList"
+          onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}>
+          <GithubIcon size={13} /><span>leo</span>
+        </div>
         <div className="titlebar-controls">
           <button onClick={() => api().windowMinimize()} title="最小化"><MinusIcon size={15} /></button>
           <button onClick={() => api().windowClose()} title="关闭"><CloseIcon size={15} /></button>

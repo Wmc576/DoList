@@ -5,7 +5,7 @@ import {
   type BackgroundStyle, type ExtractedTodo, type Settings, type Todo,
 } from '../../shared/types';
 import {
-  CalendarIcon, CheckIcon, ChevronDown, CircleCheckIcon, FlagIcon, GripIcon,
+  CalendarIcon, CheckIcon, ChevronDown, CircleCheckIcon, FlagIcon, GithubIcon, GripIcon,
   LayersIcon, NoteIcon, PaletteIcon, PinIcon, PlusIcon, RepeatIcon, ScanIcon,
   SettingsIcon, TrashIcon, UndoIcon,
 } from './Icons';
@@ -169,7 +169,6 @@ export default function Widget() {
       className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="pet" aria-label="展开待办小窗" title="悬停展开待办小窗"
         onMouseUp={() => api().widgetDragEnd()}>
-        <span className="pet-ring" />
         <CalendarIcon size={16} />
         <span className="pet-week">{weekNum}</span>
         {urgentCount > 0 && <span className="pet-badge">{urgentCount}</span>}
@@ -199,7 +198,11 @@ export default function Widget() {
         </div>
 
         {visible.length === 0 ? (
-          <div className="widget-empty">暂无待办，轻松一下</div>
+          <div className="widget-empty">
+            <span className="empty-mark"><CheckIcon size={18} /></span>
+            <b>今天没有待办</b>
+            <span>点击“添加事项”开始安排</span>
+          </div>
         ) : visible.map((t) => {
           const st = statusOf(t);
           const doneSubs = (t.subtasks || []).filter(s => s.done).length;
@@ -231,7 +234,7 @@ export default function Widget() {
                 <span className="widget-chip">#{t.category}</span>
                 <span className={`widget-due ${st}`}>{formatDueLabel(t.dueDate)} · {t.dueDate.slice(5)}</span>
                 {t.priority === 'high' && <span className="widget-priority"><FlagIcon size={10} />高</span>}
-                {t.recurrence && t.recurrence !== 'none' && <RepeatIcon size={10} />}
+                {t.recurrence && t.recurrence !== 'none' && <span className="widget-recur" title="重复事项"><RepeatIcon size={10} /></span>}
               </div>
               {(t.note || (t.subtasks && t.subtasks.length > 0)) && (
                 <div className="widget-todo-extra">
@@ -305,7 +308,11 @@ export default function Widget() {
         </div>
       </div>
       <div className="widget-footer">
-        <span><GripIcon size={12} />拖动标题栏 · 卡片可排序</span>
+        {widgetMode === 'pet' && <span><GripIcon size={12} />拖动移动</span>}
+        <span className="widget-credit" role="button" aria-label="查看 GitHub 仓库"
+          title="GitHub · Wmc576/DoList" onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}>
+          <GithubIcon size={12} /><span>leo</span>
+        </span>
         <span className="gear" role="button" aria-label="设置" onClick={() => api().openPanel('settings')}><SettingsIcon size={13} /></span>
       </div>
       </div>

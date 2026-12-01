@@ -3,7 +3,7 @@ import { api } from '../api';
 import { BACKGROUND_STYLES, DEFAULT_SETTINGS, SCREENSHOT_HOTKEYS, type Settings } from '../../shared/types';
 import { useI18n } from '../hooks/useI18n';
 import {
-  BellIcon, CalendarIcon, DownloadIcon, ImageIcon, MonitorIcon, MoonIcon,
+  BellIcon, CalendarIcon, DownloadIcon, GithubIcon, ImageIcon, MonitorIcon, MoonIcon,
   RepeatIcon, RobotIcon, ScanIcon, SettingsIcon, UploadIcon,
 } from './Icons';
 
@@ -147,6 +147,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">{t('telemetry')}</div><div className="setting-desc">仅在同意后向下面端点发送事件；留空则只写本地日志</div></div><div className={`toggle ${s.telemetryEnabled ? 'on' : ''}`} role="switch" aria-checked={s.telemetryEnabled} onClick={() => update({ telemetryEnabled: !s.telemetryEnabled })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('telemetryEndpoint')}</div><div className="setting-desc">可选；接收 POST JSON 的 URL</div></div><input type="text" value={s.telemetryEndpoint} onChange={e => update({ telemetryEndpoint: e.target.value })} placeholder="https://..." /></div>
         <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新查看 3 步使用提示</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('下次启动将显示引导'); }}>重看引导</button></div>
+        <div className="setting-row"><div><div className="setting-label">开发者</div><div className="setting-desc">leo · 开源地址 Wmc576/DoList</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}><GithubIcon size={13} />GitHub 仓库</button></div>
       </>)}
     </>
   );
