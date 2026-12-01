@@ -24,6 +24,7 @@ const dict: Record<Locale, Record<string, string>> = {
     batchImport: '批量导入', batchHint: '支持从表格复制后粘贴（Tab 或逗号分隔），或选择 CSV / TXT 文件。', batchSave: '批量保存', weekGoal: '本周目标', editGoal: '编辑',
     extractRules: '本地提取规则', ocrFallback: 'OCR 降级', updateUrl: '更新源地址', telemetry: '匿名崩溃统计', telemetryEndpoint: '统计端点',
     handled: '已处理', lowConfidence: '低置信度，请核对', settingsSaved: '设置已保存', restoredDefault: '已恢复默认', resetToday: '重看引导',
+    widgetMode: '悬浮形态', widgetModeDesc: '悬浮球默认收拢、悬停展开；卡片形态常驻展开', petMode: '悬浮球（悬停展开）', cardMode: '常驻卡片（一直展开）',
     weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '周期计划', workday: '工作日',
   },
   'en-US': {
@@ -49,6 +50,7 @@ const dict: Record<Locale, Record<string, string>> = {
     batchImport: 'Batch import', batchHint: 'Paste table text (Tab/comma separated) or choose a CSV/TXT file.', batchSave: 'Save batch', weekGoal: 'Week goal', editGoal: 'Edit',
     extractRules: 'Local extraction rules', ocrFallback: 'OCR fallback', updateUrl: 'Update URL', telemetry: 'Anonymous crash stats', telemetryEndpoint: 'Telemetry endpoint',
     handled: 'Handled', lowConfidence: 'Low confidence, please verify', settingsSaved: 'Settings saved', restoredDefault: 'Restored default', resetToday: 'Replay guide',
+    widgetMode: 'Widget form', widgetModeDesc: 'Pet collapses by default and expands on hover; Card stays expanded', petMode: 'Pet (hover to expand)', cardMode: 'Card (always expanded)',
     weekRhythm: 'Weekly rhythm', completionRate: 'Completion', dayTodos: 'Todos on this day', noDayTodos: 'No todos for this day', weekPlan: 'Cycle plan', workday: 'Weekdays',
   },
 };

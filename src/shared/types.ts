@@ -54,6 +54,7 @@ export interface NotificationRecord {
 export type BackgroundStyle = 'frost' | 'warm' | 'mint' | 'dusk' | 'ocean' | 'rose' | 'night' | 'custom';
 export type Density = 'compact' | 'standard';
 export type WidgetSize = 'standard' | 'wide';
+export type WidgetMode = 'pet' | 'card';
 export type Locale = 'zh-CN' | 'en-US';
 
 export interface Settings {
@@ -80,6 +81,7 @@ export interface Settings {
   popupReminderEnabled: boolean;
   density: Density;
   widgetSize: WidgetSize;
+  widgetMode: WidgetMode;
   locale: Locale;
   aiConsent: boolean;
   realtimeCapture: boolean;
@@ -144,13 +146,14 @@ export const DEFAULT_SETTINGS: Settings = {
   popupReminderEnabled: true,
   density: 'standard',
   widgetSize: 'standard',
+  widgetMode: 'pet',
   locale: 'zh-CN',
   aiConsent: false,
   realtimeCapture: false,
   autoCheckUpdate: true,
   edgeSnap: true,
   onboarded: false,
-  schemaVersion: 3,
+  schemaVersion: 4,
   updateUrl: '',
   telemetryEnabled: false,
   telemetryEndpoint: '',

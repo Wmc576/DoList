@@ -38,6 +38,7 @@ export default function Widget() {
   const [showUndo, setShowUndo] = useState(false);
   const [scanDockOpen, setScanDockOpen] = useState(false);
   const [petExpanded, setPetExpanded] = useState(false);
+  const [widgetMode, setWidgetMode] = useState<Settings['widgetMode']>('pet');
   const dragId = useRef<string | null>(null);
   const didDrag = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,7 +53,7 @@ export default function Widget() {
 
   const load = async () => {
     const [t, w, s] = await Promise.all([api().getTodos(), api().getWeekInfo(), api().getSettings()]);
-    setTodos(t); setWeekInfo(w); setSettings(s);
+    setTodos(t); setWeekInfo(w); setSettings(s); setWidgetMode(s.widgetMode || 'pet');
   };
 
   useEffect(() => {
@@ -65,7 +66,7 @@ export default function Widget() {
     };
     window.addEventListener('mousemove', wake);
     load();
-    api().onSettingsChanged((s) => setSettings(s));
+    api().onSettingsChanged((s) => { setSettings(s); setWidgetMode(s.widgetMode || 'pet'); });
     api().onWidgetExpanded((expanded) => {
       setPetExpanded(expanded);
       if (!expanded) { setScanDockOpen(false); setShowThemes(false); }
@@ -81,8 +82,9 @@ export default function Widget() {
   useEffect(() => {
     const style = settings?.backgroundStyle ?? 'frost';
     document.body.className = `widget theme-${style} ${settings?.density === 'compact' ? 'density-compact' : ''} ${settings?.widgetSize === 'wide' ? 'widget-wide' : ''}`;
-  }, [settings?.backgroundStyle, settings?.density]);
+  }, [settings?.backgroundStyle, settings?.density, settings?.widgetSize]);
 
+  const isOpen = widgetMode === 'card' || petExpanded;
   const now = new Date();
   const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][now.getDay()]}`;
   const weekNum = weekInfo?.week?.week ?? '—';
@@ -164,7 +166,7 @@ export default function Widget() {
 
   return (
     <div ref={rootRef}
-      className={`widget-root ${petExpanded ? 'is-expanded' : 'is-collapsed'}`}>
+      className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="pet" aria-label="展开待办小窗" title="悬停展开待办小窗"
         onMouseUp={() => api().widgetDragEnd()}>
         <span className="pet-ring" />

@@ -35,12 +35,15 @@ svg { display: block; flex-shrink: 0; }
 
 /* ============ Widget（柔光玻璃） ============ */
 body.widget { background: transparent; }
-.widget-root { width: max-content; }
+.widget-root { position: relative; width: max-content; }
 .widget-root.is-collapsed { width: 68px; height: 68px; }
 .widget-root.is-expanded { width: 272px; }
 body.widget-wide .widget-root.is-expanded { width: 340px; }
-.widget-root.is-collapsed .widget { display: none; }
-.widget-root.is-expanded .pet { display: none; }
+.pet, .widget { transition: opacity .18s ease, transform .2s cubic-bezier(.2,.8,.25,1); }
+.widget-root.is-collapsed .pet { position: relative; opacity: 1; transform: scale(1); pointer-events: auto; }
+.widget-root.is-collapsed .widget { position: absolute; top: 0; left: 0; opacity: 0; transform: scale(.92) translateY(10px); pointer-events: none; }
+.widget-root.is-expanded .widget { position: relative; opacity: 1; transform: none; pointer-events: auto; }
+.widget-root.is-expanded .pet { position: absolute; top: 0; left: 0; opacity: 0; transform: scale(.7); pointer-events: none; }
 .pet {
   position: relative; width: 68px; height: 68px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center; color: #fff;

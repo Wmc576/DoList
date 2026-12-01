@@ -42,6 +42,8 @@ let widgetExpanded = false;
 let widgetContentHeight = 420;
 let widgetAnchor = { x: 0, y: 0 };
 let widgetHoverTimer: NodeJS.Timeout | null = null;
+let widgetTweenTimer: NodeJS.Timeout | null = null;
+let widgetTweening = false;
 let lastWidgetBoundsKey = '';
 let widgetOutsideSince = 0;
 
@@ -55,13 +57,17 @@ function rendererUrl(hash = '') {
 
 function createWidget() {
   const s = getSettings();
-  widgetExpanded = false;
+  const card = (s.widgetMode || 'pet') === 'card';
   widgetContentHeight = 420;
+  widgetExpanded = card;
   const pos = clampWidgetPosition(s.widgetPosition?.x ?? -1, s.widgetPosition?.y ?? -1, PET_SIZE, PET_SIZE);
   widgetAnchor = { x: pos.x, y: pos.y };
+  const w = card ? widgetWidth() : PET_SIZE;
+  const h = card ? widgetContentHeight : PET_SIZE;
+  const bounds = clampWidgetPosition(pos.x + PET_SIZE - w, pos.y + PET_SIZE - h, w, h);
   widgetWindow = new BrowserWindow({
-    width: PET_SIZE, height: PET_SIZE, frame: false, resizable: false, transparent: true,
-    alwaysOnTop: true, skipTaskbar: true, x: pos.x, y: pos.y,
+    width: w, height: h, frame: false, resizable: false, transparent: true,
+    alwaysOnTop: true, skipTaskbar: true, x: bounds.x, y: bounds.y,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
   widgetWindow.loadURL(rendererUrl('widget'));
@@ -298,27 +304,70 @@ function persistWidgetPosition() {
   saveSettings({ ...getSettings(), widgetPosition: { x: pos.x, y: pos.y } });
 }
 
-function setWidgetExpanded(expanded: boolean) {
-  if (!widgetWindow || widgetWindow.isDestroyed() || widgetExpanded === expanded) return;
-  widgetExpanded = expanded;
-  if (expanded) {
-    const w = widgetWidth();
-    const h = Math.max(120, Math.min(720, Math.round(widgetContentHeight)));
-    placeWidget(widgetAnchor.x + PET_SIZE - w, widgetAnchor.y + PET_SIZE - h, w, h);
-  } else {
-    placeWidget(widgetAnchor.x, widgetAnchor.y, PET_SIZE, PET_SIZE);
-    persistWidgetPosition();
+function widgetMode(): 'pet' | 'card' {
+  return (getSettings().widgetMode || 'pet') === 'card' ? 'card' : 'pet';
+}
+
+function targetWidgetRect(expanded: boolean): { x: number; y: number; width: number; height: number } {
+  if (!expanded) return { x: widgetAnchor.x, y: widgetAnchor.y, width: PET_SIZE, height: PET_SIZE };
+  const w = widgetWidth();
+  const h = Math.max(120, Math.min(720, Math.round(widgetContentHeight)));
+  return { x: widgetAnchor.x + PET_SIZE - w, y: widgetAnchor.y + PET_SIZE - h, width: w, height: h };
+}
+
+function animateWidgetTo(target: ReturnType<typeof targetWidgetRect>, duration = 200) {
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  if (widgetTweenTimer) { clearInterval(widgetTweenTimer); widgetTweenTimer = null; }
+  const from = widgetWindow.getBounds();
+  const clamped = clampWidgetPosition(target.x, target.y, target.width, target.height);
+  const goal = { ...clamped, width: target.width, height: target.height };
+  const apply = (r: { x: number; y: number; width: number; height: number }) => placeWidget(r.x, r.y, r.width, r.height);
+  if (reducedMotion || duration <= 0) {
+    apply(goal); widgetTweening = false; lastWidgetBoundsKey = ''; return;
   }
+  widgetTweening = true;
+  lastWidgetBoundsKey = '';
+  const start = Date.now();
+  widgetTweenTimer = setInterval(() => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) {
+      if (widgetTweenTimer) clearInterval(widgetTweenTimer);
+      widgetTweenTimer = null; widgetTweening = false; return;
+    }
+    const t = Math.min(1, (Date.now() - start) / duration);
+    const e = 1 - Math.pow(1 - t, 3);
+    apply({
+      x: Math.round(from.x + (goal.x - from.x) * e),
+      y: Math.round(from.y + (goal.y - from.y) * e),
+      width: Math.round(from.width + (goal.width - from.width) * e),
+      height: Math.round(from.height + (goal.height - from.height) * e),
+    });
+    if (t >= 1) {
+      if (widgetTweenTimer) clearInterval(widgetTweenTimer);
+      widgetTweenTimer = null; widgetTweening = false; lastWidgetBoundsKey = '';
+    }
+  }, 16);
+}
+
+function setWidgetExpanded(expanded: boolean) {
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  if (widgetMode() === 'card' && !expanded) return;
+  if (widgetExpanded === expanded) {
+    widgetWindow.webContents.send(IPC.widgetExpandedChanged, expanded);
+    return;
+  }
+  widgetExpanded = expanded;
+  animateWidgetTo(targetWidgetRect(expanded), 200);
+  if (!expanded) persistWidgetPosition();
   widgetWindow.webContents.send(IPC.widgetExpandedChanged, expanded);
 }
 
 function monitorWidgetHover() {
-  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  if (!widgetWindow || widgetWindow.isDestroyed() || widgetMode() === 'card' || widgetTweening) return;
   const b = widgetWindow.getBounds();
   const key = `${b.x},${b.y},${b.width},${b.height}`;
   if (key !== lastWidgetBoundsKey) {
     lastWidgetBoundsKey = key;
-    return; // 正在拖动/改变尺寸时不触发收拢
+    return;
   }
   const p = screen.getCursorScreenPoint();
   const inside = p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
@@ -333,10 +382,18 @@ function monitorWidgetHover() {
 }
 
 function animateWidgetHeight(target: number) {
-  widgetContentHeight = Math.max(120, Math.min(720, Math.round(target)));
   if (!widgetExpanded || !widgetWindow || widgetWindow.isDestroyed()) return;
-  const w = widgetWidth();
-  placeWidget(widgetAnchor.x + PET_SIZE - w, widgetAnchor.y + PET_SIZE - widgetContentHeight, w, widgetContentHeight);
+  const h = Math.max(120, Math.min(720, Math.round(target)));
+  if (Math.abs(h - widgetContentHeight) <= 4) return;
+  widgetContentHeight = h;
+  animateWidgetTo(targetWidgetRect(true), 140);
+}
+
+function applyWidgetMode() {
+  const mode = widgetMode();
+  if (mode === 'card') setWidgetExpanded(true);
+  else setWidgetExpanded(false);
+  widgetWindow?.webContents.send(IPC.settingsChanged, getSettings());
 }
 
 function setupIPC() {
@@ -389,14 +446,16 @@ function setupIPC() {
 
   ipcMain.handle(IPC.getSettings, () => getSettings());
   ipcMain.handle(IPC.setSettings, (_e, settings) => {
+    const oldMode = widgetMode();
+    const oldSize = getSettings().widgetSize;
     saveSettings(settings);
     app.setLoginItemSettings({ openAtLogin: !!settings.autoLaunch });
     registerShortcut();
     if (!settings.repeatReminderEnabled) stopRepeat();
-    if (widgetExpanded && widgetWindow && !widgetWindow.isDestroyed()) {
-      const b = widgetWindow.getBounds();
-      const width = settings.widgetSize === 'wide' ? 340 : 272;
-      if (b.width !== width) placeWidget(widgetAnchor.x + PET_SIZE - width, widgetAnchor.y + PET_SIZE - widgetContentHeight, width, widgetContentHeight);
+    if (oldMode !== widgetMode()) {
+      applyWidgetMode();
+    } else if (widgetExpanded && oldSize !== settings.widgetSize) {
+      animateWidgetTo(targetWidgetRect(true), 180);
     }
     widgetWindow?.webContents.send(IPC.settingsChanged, settings);
     panelWindow?.webContents.send(IPC.settingsChanged, settings);
@@ -608,5 +667,6 @@ app.on('will-quit', () => {
   if (reminderTimer) clearInterval(reminderTimer);
   if (repeatTimer) clearInterval(repeatTimer);
   if (widgetHoverTimer) clearInterval(widgetHoverTimer);
+  if (widgetTweenTimer) clearInterval(widgetTweenTimer);
 });
 }

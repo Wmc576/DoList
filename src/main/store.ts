@@ -100,6 +100,16 @@ export function runMigrations(): void {
     version = 3;
   }
 
+  if (version < 4) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      widgetMode: settings.widgetMode || 'pet',
+      schemaVersion: 4,
+    };
+    version = 4;
+  }
+
   if (version > 1) store.set('settings', settings);
 
   const cal = store.get('calendar') as any;
@@ -122,7 +132,7 @@ export function exportAll() {
 
 export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; notifications: NotificationRecord[] }>): void {
   if (Array.isArray(data.todos)) store.set('todos', data.todos);
-  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 3 });
+  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 4 });
   if (data.calendar && Array.isArray(data.calendar.weeks)) store.set('calendar', { ...data.calendar, parserVersion: data.calendar.parserVersion ?? 1 });
   if (Array.isArray(data.notifications)) store.set('notifications', data.notifications.slice(0, 100));
 }
