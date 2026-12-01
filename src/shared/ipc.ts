@@ -33,6 +33,7 @@ export const IPC = {
   unregisterSystemReminder: 'unregister-system-reminder',
   uninstallApp: 'uninstall-app',
   setWidgetExpanded: 'set-widget-expanded',
+  widgetExpandedChanged: 'widget-expanded-changed',
   // send / event channels
   widgetOpacity: 'widget-opacity',
   setWidgetPosition: 'set-widget-position',

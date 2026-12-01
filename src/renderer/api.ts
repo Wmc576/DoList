@@ -52,6 +52,7 @@ export interface ElectronAPI {
   onShotRealtime(cb: (value: boolean) => void): void;
   onWidgetOpacity(cb: (v: number) => void): void;
   onSettingsChanged(cb: (s: Settings) => void): void;
+  onWidgetExpanded(cb: (expanded: boolean) => void): void;
   onReminderData(cb: (d: { title: string; body: string }) => void): void;
   reminderDismiss(): void;
   reminderSnooze(): void;

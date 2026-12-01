@@ -41,7 +41,6 @@ export default function Widget() {
   const dragId = useRef<string | null>(null);
   const didDrag = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
-  const hoverTimer = useRef<number | null>(null);
 
   useLayoutEffect(() => {
     const report = () => { if (rootRef.current) api().resizeWidget(rootRef.current.getBoundingClientRect().height); };
@@ -67,6 +66,10 @@ export default function Widget() {
     window.addEventListener('mousemove', wake);
     load();
     api().onSettingsChanged((s) => setSettings(s));
+    api().onWidgetExpanded((expanded) => {
+      setPetExpanded(expanded);
+      if (!expanded) { setScanDockOpen(false); setShowThemes(false); }
+    });
     const timer = setInterval(load, 60000);
     return () => {
       clearInterval(timer);
@@ -145,25 +148,6 @@ export default function Widget() {
     finally { setScanning(false); }
   };
 
-  const setExpandedMode = (open: boolean) => {
-    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
-    if (open) {
-      setPetExpanded(true);
-      api().setWidgetExpanded(true);
-      return;
-    }
-    hoverTimer.current = window.setTimeout(() => {
-      setPetExpanded(false);
-      setScanDockOpen(false);
-      setShowThemes(false);
-      api().setWidgetExpanded(false);
-    }, 160);
-  };
-
-  useEffect(() => () => {
-    if (hoverTimer.current) window.clearTimeout(hoverTimer.current);
-  }, []);
-
   const saveScan = async () => {
     if (!scanResults) return;
     for (const item of scanResults) {
@@ -180,9 +164,7 @@ export default function Widget() {
 
   return (
     <div ref={rootRef}
-      className={`widget-root ${petExpanded ? 'is-expanded' : 'is-collapsed'}`}
-      onMouseEnter={() => setExpandedMode(true)}
-      onMouseLeave={() => setExpandedMode(false)}>
+      className={`widget-root ${petExpanded ? 'is-expanded' : 'is-collapsed'}`}>
       <button className="pet" aria-label="展开待办小窗" title="悬停展开待办小窗"
         onMouseUp={() => api().widgetDragEnd()}>
         <span className="pet-ring" />

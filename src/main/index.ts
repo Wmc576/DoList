@@ -40,6 +40,10 @@ let reducedMotion = false;
 const PET_SIZE = 68;
 let widgetExpanded = false;
 let widgetContentHeight = 420;
+let widgetAnchor = { x: 0, y: 0 };
+let widgetHoverTimer: NodeJS.Timeout | null = null;
+let lastWidgetBoundsKey = '';
+let widgetOutsideSince = 0;
 
 const DEV_URL = 'http://localhost:5173';
 const isDev = !app.isPackaged;
@@ -54,6 +58,7 @@ function createWidget() {
   widgetExpanded = false;
   widgetContentHeight = 420;
   const pos = clampWidgetPosition(s.widgetPosition?.x ?? -1, s.widgetPosition?.y ?? -1, PET_SIZE, PET_SIZE);
+  widgetAnchor = { x: pos.x, y: pos.y };
   widgetWindow = new BrowserWindow({
     width: PET_SIZE, height: PET_SIZE, frame: false, resizable: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true, x: pos.x, y: pos.y,
@@ -288,35 +293,50 @@ function placeWidget(x: number, y: number, w: number, h: number) {
 }
 
 function persistWidgetPosition() {
-  if (!widgetWindow || widgetWindow.isDestroyed()) return;
-  const b = widgetWindow.getBounds();
-  const petX = widgetExpanded ? b.x + b.width - PET_SIZE : b.x;
-  const petY = widgetExpanded ? b.y + b.height - PET_SIZE : b.y;
-  const pos = clampWidgetPosition(petX, petY, PET_SIZE, PET_SIZE);
+  const pos = clampWidgetPosition(widgetAnchor.x, widgetAnchor.y, PET_SIZE, PET_SIZE);
+  widgetAnchor = pos;
   saveSettings({ ...getSettings(), widgetPosition: { x: pos.x, y: pos.y } });
 }
 
 function setWidgetExpanded(expanded: boolean) {
   if (!widgetWindow || widgetWindow.isDestroyed() || widgetExpanded === expanded) return;
-  const b = widgetWindow.getBounds();
-  const centerX = b.x + b.width / 2;
-  const centerY = b.y + b.height / 2;
   widgetExpanded = expanded;
   if (expanded) {
     const w = widgetWidth();
     const h = Math.max(120, Math.min(720, Math.round(widgetContentHeight)));
-    placeWidget(centerX - w / 2, centerY - h / 2, w, h);
+    placeWidget(widgetAnchor.x + PET_SIZE - w, widgetAnchor.y + PET_SIZE - h, w, h);
   } else {
-    placeWidget(centerX - PET_SIZE / 2, centerY - PET_SIZE / 2, PET_SIZE, PET_SIZE);
+    placeWidget(widgetAnchor.x, widgetAnchor.y, PET_SIZE, PET_SIZE);
     persistWidgetPosition();
   }
+  widgetWindow.webContents.send(IPC.widgetExpandedChanged, expanded);
+}
+
+function monitorWidgetHover() {
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  const b = widgetWindow.getBounds();
+  const key = `${b.x},${b.y},${b.width},${b.height}`;
+  if (key !== lastWidgetBoundsKey) {
+    lastWidgetBoundsKey = key;
+    return; // 正在拖动/改变尺寸时不触发收拢
+  }
+  const p = screen.getCursorScreenPoint();
+  const inside = p.x >= b.x && p.x <= b.x + b.width && p.y >= b.y && p.y <= b.y + b.height;
+  if (inside) {
+    widgetOutsideSince = 0;
+    if (!widgetExpanded) setWidgetExpanded(true);
+    return;
+  }
+  if (!widgetExpanded) return;
+  if (!widgetOutsideSince) widgetOutsideSince = Date.now();
+  if (Date.now() - widgetOutsideSince > 220) setWidgetExpanded(false);
 }
 
 function animateWidgetHeight(target: number) {
   widgetContentHeight = Math.max(120, Math.min(720, Math.round(target)));
   if (!widgetExpanded || !widgetWindow || widgetWindow.isDestroyed()) return;
-  const b = widgetWindow.getBounds();
-  placeWidget(b.x, b.y, widgetWidth(), widgetContentHeight);
+  const w = widgetWidth();
+  placeWidget(widgetAnchor.x + PET_SIZE - w, widgetAnchor.y + PET_SIZE - widgetContentHeight, w, widgetContentHeight);
 }
 
 function setupIPC() {
@@ -376,7 +396,7 @@ function setupIPC() {
     if (widgetExpanded && widgetWindow && !widgetWindow.isDestroyed()) {
       const b = widgetWindow.getBounds();
       const width = settings.widgetSize === 'wide' ? 340 : 272;
-      if (b.width !== width) placeWidget(b.x, b.y, width, widgetContentHeight);
+      if (b.width !== width) placeWidget(widgetAnchor.x + PET_SIZE - width, widgetAnchor.y + PET_SIZE - widgetContentHeight, width, widgetContentHeight);
     }
     widgetWindow?.webContents.send(IPC.settingsChanged, settings);
     panelWindow?.webContents.send(IPC.settingsChanged, settings);
@@ -518,6 +538,10 @@ function setupIPC() {
     const b = widgetWindow?.getBounds();
     if (!b) return;
     placeWidget(b.x, b.y, b.width, b.height);
+    const placed = widgetWindow?.getBounds() || b;
+    widgetAnchor = widgetExpanded
+      ? { x: placed.x + placed.width - PET_SIZE, y: placed.y + placed.height - PET_SIZE }
+      : { x: placed.x, y: placed.y };
     persistWidgetPosition();
   });
   ipcMain.on(IPC.widgetHover, () => { /* 收拢/展开由 setWidgetExpanded 控制，不再贴边隐藏 */ });
@@ -570,6 +594,7 @@ app.whenReady().then(() => {
   logEvent('INFO', 'app start', { version: app.getVersion() });
   telemetry('app_start');
   setupIPC(); createWidget(); createTray(); registerShortcut();
+  widgetHoverTimer = setInterval(monitorWidgetHover, 120);
   if (app.isPackaged && getSettings().autoCheckUpdate) {
     autoUpdater.checkForUpdatesAndNotify().catch(() => {});
   }
@@ -582,5 +607,6 @@ app.on('will-quit', () => {
   globalShortcut.unregisterAll();
   if (reminderTimer) clearInterval(reminderTimer);
   if (repeatTimer) clearInterval(repeatTimer);
+  if (widgetHoverTimer) clearInterval(widgetHoverTimer);
 });
 }

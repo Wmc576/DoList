@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onShotRealtime: (cb: (value: boolean) => void) => ipcRenderer.on('shot-realtime', (_e, value) => cb(value)),
   onWidgetOpacity: (cb: (v: number) => void) => ipcRenderer.on('widget-opacity', (_e, v) => cb(v)),
   onSettingsChanged: (cb: (s: any) => void) => ipcRenderer.on('settings-changed', (_e, s) => cb(s)),
+  onWidgetExpanded: (cb: (expanded: boolean) => void) => ipcRenderer.on('widget-expanded-changed', (_e, expanded) => cb(expanded)),
   onReminderData: (cb: (d: { title: string; body: string }) => void) => ipcRenderer.on('reminder-data', (_e, d) => cb(d)),
   reminderDismiss: () => ipcRenderer.send('reminder-dismiss'),
   reminderSnooze: () => ipcRenderer.send('reminder-snooze'),
