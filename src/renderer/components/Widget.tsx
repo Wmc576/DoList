@@ -17,6 +17,23 @@ interface WeekInfo {
   message?: string;
 }
 
+interface CatApi {
+  setOptions(options: Record<string, unknown>): void;
+  mouseMoved(): void;
+  destroy(): void;
+}
+
+declare global {
+  interface Window {
+    createCat?: (host: HTMLElement, options?: {
+      coat?: string;
+      sleepMinutes?: number;
+      idleActions?: boolean;
+      onError?: (message: string) => void;
+    }) => CatApi | null;
+  }
+}
+
 function statusOf(t: Todo): 'overdue' | 'near' | 'normal' {
   const d = daysLeft(t.dueDate);
   if (d < 0) return 'overdue';
@@ -39,7 +56,10 @@ export default function Widget() {
   const [scanDockOpen, setScanDockOpen] = useState(false);
   const [petExpanded, setPetExpanded] = useState(false);
   const [widgetMode, setWidgetMode] = useState<Settings['widgetMode']>('pet');
+  const [catFailed, setCatFailed] = useState(false);
   const dragId = useRef<string | null>(null);
+  const petHostRef = useRef<HTMLDivElement>(null);
+  const catApiRef = useRef<CatApi | null>(null);
   const didDrag = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -84,7 +104,36 @@ export default function Widget() {
     document.body.className = `widget theme-${style} ${settings?.density === 'compact' ? 'density-compact' : ''} ${settings?.widgetSize === 'wide' ? 'widget-wide' : ''}`;
   }, [settings?.backgroundStyle, settings?.density, settings?.widgetSize]);
 
+  useEffect(() => {
+    const useCat = (settings?.petStyle || 'cat') === 'cat';
+    if (!useCat) {
+      catApiRef.current?.destroy();
+      catApiRef.current = null;
+      setCatFailed(false);
+      return;
+    }
+    if (!window.createCat || !petHostRef.current) return;
+    const timer = window.setTimeout(() => {
+      try {
+        const api = window.createCat!(petHostRef.current!, {
+          coat: 'orange',
+          sleepMinutes: 10,
+          idleActions: true,
+          onError: () => setCatFailed(true),
+        });
+        if (api) catApiRef.current = api;
+        else setCatFailed(true);
+      } catch { setCatFailed(true); }
+    }, 0);
+    return () => {
+      window.clearTimeout(timer);
+      catApiRef.current?.destroy();
+      catApiRef.current = null;
+    };
+  }, [settings?.petStyle]);
+
   const isOpen = widgetMode === 'card' || petExpanded;
+  const showCat = widgetMode === 'pet' && (settings?.petStyle || 'cat') === 'cat' && !catFailed;
   const now = new Date();
   const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][now.getDay()]}`;
   const weekNum = weekInfo?.week?.week ?? '—';
@@ -167,9 +216,10 @@ export default function Widget() {
   return (
     <div ref={rootRef}
       className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}>
-      <button className="pet" aria-label="展开待办小窗" title="悬停展开待办小窗"
+      <button className={`pet ${showCat ? 'pet-cat' : ''}`} aria-label="展开待办小窗" title="悬停展开待办小窗"
+        onMouseMove={() => catApiRef.current?.mouseMoved()}
         onMouseUp={() => api().widgetDragEnd()}>
-        <CalendarIcon size={16} />
+        {showCat ? <div ref={petHostRef} className="pet-cat-host" /> : <CalendarIcon size={16} />}
         <span className="pet-week">{weekNum}</span>
         {urgentCount > 0 && <span className="pet-badge">{urgentCount}</span>}
       </button>
@@ -254,12 +304,6 @@ export default function Widget() {
                       )}
                     </>
                   )}
-                </div>
-              )}
-              {isOpen && (
-                <div className="widget-todo-actions" onClick={e => e.stopPropagation()}>
-                  <button onClick={() => toggleDone(t)}><CircleCheckIcon size={12} />完成</button>
-                  <button className="danger" onClick={() => remove(t)}><TrashIcon size={12} />删除</button>
                 </div>
               )}
             </div>

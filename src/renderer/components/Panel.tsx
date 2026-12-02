@@ -1,27 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { CATEGORIES, daysLeft, formatDueLabel, type CalendarData, type ExtractedTodo, type Settings, type Todo } from '../../shared/types';
+import { CATEGORIES, daysLeft, formatDueLabel, type CalendarData, type ExtractedTodo, type ScheduleData, type Settings, type Todo } from '../../shared/types';
 import TodoView from './TodoView';
 import CalendarView from './CalendarView';
+import ScheduleView from './ScheduleView';
 import SettingsView from './SettingsView';
 import SmartInputView from './SmartInputView';
 import Onboarding from './Onboarding';
 import NotificationsView from './NotificationsView';
 import { translator } from '../../shared/i18n';
-import { BellIcon, CalendarIcon, CheckListIcon, CloseIcon, GithubIcon, MinusIcon, ScanIcon, SettingsIcon, TrashIcon } from './Icons';
+import { BellIcon, CalendarIcon, CheckListIcon, CloseIcon, GithubIcon, LayersIcon, MinusIcon, ScanIcon, SettingsIcon, TrashIcon } from './Icons';
 
-type View = 'todos' | 'calendar' | 'settings' | 'smart-input' | 'quick-add' | 'notifications';
+type View = 'todos' | 'calendar' | 'schedule' | 'settings' | 'smart-input' | 'quick-add' | 'notifications';
 
 export default function Panel() {
   const [view, setView] = useState<View>('todos');
   const [todos, setTodos] = useState<Todo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
 
   const reload = async () => {
-    const [t, s, c] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar()]);
-    setTodos(t); setSettings(s); setCalendar(c);
+    const [t, s, c, sch] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule()]);
+    setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch);
   };
 
   useEffect(() => {
@@ -48,6 +50,7 @@ export default function Panel() {
       if (e.key === '2') setView('calendar');
       if (e.key === '3') setView('notifications');
       if (e.key === '4') setView('settings');
+      if (e.key === '5') setView('schedule');
       if (e.key === 'Escape') {
         const mask = document.querySelector('.modal-mask') as HTMLElement | null;
         if (mask) mask.click(); else api().windowClose();
@@ -69,6 +72,7 @@ export default function Panel() {
       backgroundImage: `linear-gradient(rgba(238,242,247,.86), rgba(238,242,247,.86)), url(${settings.backgroundImage})`,
       backgroundSize: 'cover', backgroundPosition: 'center',
     } : undefined}>
+      <div className="window-drag-area" aria-hidden="true" />
       <div className="titlebar">
         <h1><span className="app-mark"><CheckListIcon size={13} /></span>{t('appTitle')}</h1>
         <div className="titlebar-credit" role="button" aria-label="查看 GitHub 仓库" title="GitHub · Wmc576/DoList"
@@ -87,6 +91,7 @@ export default function Panel() {
             <button className={`nav-item ${view === 'todos' || view === 'quick-add' ? 'active' : ''}`} onClick={() => nav('todos')}><CheckListIcon size={14} />{t('todos')}</button>
             <button className={`nav-item ${view === 'smart-input' ? 'active' : ''}`} onClick={() => nav('smart-input')}><ScanIcon size={14} />{t('smart')}</button>
             <button className={`nav-item ${view === 'calendar' ? 'active' : ''}`} onClick={() => nav('calendar')}><CalendarIcon size={14} />{t('calendar')}</button>
+            <button className={`nav-item ${view === 'schedule' ? 'active' : ''}`} onClick={() => nav('schedule')}><LayersIcon size={14} />{t('schedule')}</button>
           </div>
           <div className="nav-group">
             <div className="nav-label">系统</div>
@@ -96,10 +101,11 @@ export default function Panel() {
           </div>
         </div>
         <div className="content">
-          {view === 'todos' && <TodoView todos={todos} onReload={reload} onQuickAdd={() => nav('quick-add')} />}
+          {view === 'todos' && <TodoView todos={todos} onReload={reload} />}
           {view === 'quick-add' && <TodoView todos={todos} onReload={reload} focusRef={quickAddRef} onDone={() => nav('todos')} />}
           {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
+          {view === 'schedule' && <ScheduleView schedule={schedule} onReload={reload} />}
           {view === 'settings' && settings && <SettingsView settings={settings} onReload={reload} onChange={setSettings} />}
           {view === 'notifications' && <NotificationsView />}
         </div>

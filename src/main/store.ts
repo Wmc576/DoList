@@ -1,12 +1,14 @@
 import Store from 'electron-store';
 import { safeStorage } from 'electron';
-import { DEFAULT_SETTINGS, type CalendarData, type NotificationRecord, type Settings, type Todo } from '../shared/types';
+import { DEFAULT_SETTINGS, type CalendarData, type NotificationRecord, type ScheduleData, type Settings, type Todo } from '../shared/types';
 import { DEFAULT_CALENDAR } from '../shared/calendar-data';
+import { DEFAULT_SCHEDULE } from '../shared/schedule';
 
 interface StoreSchema {
   todos: Todo[];
   settings: Settings;
   calendar: CalendarData;
+  schedule: ScheduleData;
   notifications: NotificationRecord[];
 }
 
@@ -15,6 +17,7 @@ const store = new Store<StoreSchema>({
     todos: [],
     settings: DEFAULT_SETTINGS,
     calendar: DEFAULT_CALENDAR,
+    schedule: DEFAULT_SCHEDULE,
     notifications: [],
   },
 });
@@ -58,6 +61,13 @@ export function getCalendar(): CalendarData {
 }
 export function saveCalendar(calendar: CalendarData): void {
   store.set('calendar', { ...calendar, parserVersion: calendar.parserVersion ?? 1 });
+}
+
+export function getSchedule(): ScheduleData {
+  return { ...DEFAULT_SCHEDULE, ...(store.get('schedule') || {}) };
+}
+export function saveSchedule(schedule: ScheduleData): void {
+  store.set('schedule', { ...schedule, parserVersion: schedule.parserVersion ?? 1 });
 }
 
 export function getNotifications(): NotificationRecord[] { return store.get('notifications') || []; }
@@ -110,6 +120,16 @@ export function runMigrations(): void {
     version = 4;
   }
 
+  if (version < 5) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      petStyle: settings.petStyle || 'cat',
+      schemaVersion: 5,
+    };
+    version = 5;
+  }
+
   if (version > 1) store.set('settings', settings);
 
   const cal = store.get('calendar') as any;
@@ -125,14 +145,16 @@ export function exportAll() {
     todos: getTodos(),
     settings: store.get('settings') || DEFAULT_SETTINGS,
     calendar: getCalendar(),
+    schedule: getSchedule(),
     notifications: getNotifications(),
-    version: 3,
+    version: 4,
   };
 }
 
-export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; notifications: NotificationRecord[] }>): void {
+export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; schedule: ScheduleData; notifications: NotificationRecord[] }>): void {
   if (Array.isArray(data.todos)) store.set('todos', data.todos);
-  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 4 });
+  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 5 });
   if (data.calendar && Array.isArray(data.calendar.weeks)) store.set('calendar', { ...data.calendar, parserVersion: data.calendar.parserVersion ?? 1 });
+  if (data.schedule && Array.isArray(data.schedule.entries)) store.set('schedule', { ...DEFAULT_SCHEDULE, ...data.schedule, parserVersion: data.schedule.parserVersion ?? 1 });
   if (Array.isArray(data.notifications)) store.set('notifications', data.notifications.slice(0, 100));
 }

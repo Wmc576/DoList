@@ -100,7 +100,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
         <div className="cal-note">
           <b>{t('weekNote')}：</b>{week.note || '本周无特殊备注'}
           <button className="btn btn-ghost" style={{ float: 'right', padding: '2px 8px', fontSize: 10 }}
-            onClick={() => { setNoteDraft(week.note); setEditingNote(v => !v); }}>{editingNote ? '收起' : '校对'}</button>
+            onClick={() => { setNoteDraft(week.note); setEditingGoal(false); setEditingNote(v => !v); }}>{editingNote ? '收起' : '校对'}</button>
           {editingNote && (
             <div style={{ marginTop: 8 }}>
               <textarea value={noteDraft} onChange={e => setNoteDraft(e.target.value)} style={{ width: '100%', minHeight: 56, padding: 8, borderRadius: 7, border: '1px solid #dde3ec' }} />
@@ -115,7 +115,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
         <div className="cal-note">
           <b>{t('weekGoal')}：</b>{week.goal || '尚未设定本周重点'}
           <button className="btn btn-ghost" style={{ float: 'right', padding: '2px 8px', fontSize: 10 }}
-            onClick={() => { setGoalDraft(week.goal || ''); setEditingGoal(v => !v); }}>{editingGoal ? '收起' : '编辑'}</button>
+            onClick={() => { setGoalDraft(week.goal || ''); setEditingNote(false); setEditingGoal(v => !v); }}>{editingGoal ? '收起' : '编辑'}</button>
           {editingGoal && (
             <div style={{ marginTop: 8 }}>
               <textarea value={goalDraft} onChange={e => setGoalDraft(e.target.value)} style={{ width: '100%', minHeight: 48, padding: 8, borderRadius: 7, border: '1px solid #dde3ec' }} />

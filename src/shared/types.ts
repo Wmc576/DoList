@@ -51,10 +51,36 @@ export interface NotificationRecord {
   handled: boolean;
 }
 
+export type ScheduleType = 'course' | 'shift';
+
+export interface ScheduleEntry {
+  id: string;
+  day: number; // 1=周一 ... 7=周日
+  period: number;
+  title: string;
+  time?: string;
+  location?: string;
+  teacher?: string;
+  weeks?: string;
+  note?: string;
+}
+
+export interface ScheduleData {
+  name: string;
+  type: ScheduleType;
+  periods: string[];
+  entries: ScheduleEntry[];
+  rawText?: string;
+  sourcePath?: string;
+  importedAt?: number;
+  parserVersion?: number;
+}
+
 export type BackgroundStyle = 'frost' | 'warm' | 'mint' | 'dusk' | 'ocean' | 'rose' | 'night' | 'custom';
 export type Density = 'compact' | 'standard';
 export type WidgetSize = 'standard' | 'wide';
 export type WidgetMode = 'pet' | 'card';
+export type PetStyle = 'cat' | 'glass';
 export type Locale = 'zh-CN' | 'en-US';
 
 export interface Settings {
@@ -82,6 +108,7 @@ export interface Settings {
   density: Density;
   widgetSize: WidgetSize;
   widgetMode: WidgetMode;
+  petStyle: PetStyle;
   locale: Locale;
   aiConsent: boolean;
   realtimeCapture: boolean;
@@ -147,13 +174,14 @@ export const DEFAULT_SETTINGS: Settings = {
   density: 'standard',
   widgetSize: 'standard',
   widgetMode: 'pet',
+  petStyle: 'cat',
   locale: 'zh-CN',
   aiConsent: false,
   realtimeCapture: false,
   autoCheckUpdate: true,
   edgeSnap: true,
   onboarded: false,
-  schemaVersion: 4,
+  schemaVersion: 5,
   updateUrl: '',
   telemetryEnabled: false,
   telemetryEndpoint: '',

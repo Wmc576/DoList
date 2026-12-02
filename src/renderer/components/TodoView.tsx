@@ -5,7 +5,7 @@ import {
   type Recurrence, type Todo,
 } from '../../shared/types';
 import {
-  CheckIcon, EditIcon, GripIcon, PinIcon, PlusIcon, RepeatIcon,
+  CheckIcon, EditIcon, GripIcon, PinIcon, RepeatIcon,
   SearchIcon, TrashIcon, UndoIcon,
 } from './Icons';
 import { parseQuickAdd } from '../../shared/nlp';
@@ -18,7 +18,6 @@ interface Props {
   onReload(): void;
   focusRef?: RefObject<HTMLInputElement>;
   onDone?(): void;
-  onQuickAdd?(): void;
 }
 
 function statusOf(t: Todo) {
@@ -29,7 +28,7 @@ function statusOf(t: Todo) {
   return 'normal';
 }
 
-export default function TodoView({ todos, onReload, focusRef, onDone, onQuickAdd }: Props) {
+export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const t = useI18n();
   const [filter, setFilter] = useState<Filter>('today');
   const [completionTarget, setCompletionTarget] = useState<Todo | null>(null);
@@ -179,7 +178,6 @@ export default function TodoView({ todos, onReload, focusRef, onDone, onQuickAdd
     <>
       <div className="content-header">
         <h2>{t('todos')}</h2>
-        <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => { resetForm(); onQuickAdd?.(); }}><PlusIcon size={14} />{t('add')}</button>
       </div>
 
       {showUndo && <div className="notice success"><UndoIcon size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />已删除事项<button className="btn btn-ghost" style={{ padding: '3px 8px', marginLeft: 8 }} onClick={async () => { await api().undoDelete(); onReload(); setShowUndo(false); }}>撤销</button></div>}

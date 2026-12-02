@@ -6,6 +6,8 @@ test('panel renders navigation and today focus', async ({ page }) => {
       getTodos: async () => [{ id: '1', title: 'E2E 待办', dueDate: '2026-12-01', category: '教务', priority: 'high', done: false, createdAt: 1 }],
       getSettings: async () => ({ locale: 'zh-CN', onboarded: true, backgroundStyle: 'frost', density: 'standard' }),
       getCalendar: async () => ({ name: '测试校历', weeks: [{ week: 1, startDate: '2026-11-29', endDate: '2026-12-05', note: '' }] }),
+      getSchedule: async () => ({ name: '测试课表', type: 'course', periods: ['第1节'], entries: [{ id: 's1', day: 1, period: 1, title: '语文', location: '三楼301' }] }),
+      setSchedule: async (s: any) => s, importScheduleFile: async () => null,
       getWeekInfo: async () => ({ week: { week: 1, startDate: '2026-11-29', endDate: '2026-12-05', note: '' }, inSemester: true }),
       getNotifications: async () => [],
       onNavigate: noop, onSettingsChanged: noop, onFocusQuickAdd: noop,
@@ -28,4 +30,7 @@ test('panel renders navigation and today focus', async ({ page }) => {
   await expect(page.locator('.nav-item').first()).toBeVisible();
   await expect(page.locator('.tab').first()).toContainText('今日聚焦');
   await expect(page.locator('.todo-title').first()).toContainText('E2E 待办');
+  await page.locator('.nav-item').filter({ hasText: '课表' }).click();
+  await expect(page.locator('.schedule-grid')).toBeVisible();
+  await expect(page.locator('.schedule-entry').first()).toContainText('语文');
 });

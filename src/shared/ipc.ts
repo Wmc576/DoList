@@ -15,6 +15,9 @@ export const IPC = {
   getWeekInfo: 'get-week-info',
   setCalendar: 'set-calendar',
   updateCalendarWeek: 'update-calendar-week',
+  getSchedule: 'get-schedule',
+  setSchedule: 'set-schedule',
+  importScheduleFile: 'import-schedule-file',
   getNotifications: 'get-notifications',
   clearNotifications: 'clear-notifications',
   markNotificationHandled: 'mark-notification-handled',
@@ -73,6 +76,9 @@ export interface IpcInvokeMap {
   'get-week-info': { args: []; result: any };
   'set-calendar': { args: [CalendarData]; result: CalendarData };
   'update-calendar-week': { args: [any]; result: CalendarData };
+  'get-schedule': { args: []; result: any };
+  'set-schedule': { args: [any]; result: any };
+  'import-schedule-file': { args: []; result: any };
   'get-notifications': { args: []; result: NotificationRecord[] };
   'clear-notifications': { args: []; result: boolean };
   'mark-notification-handled': { args: [string]; result: NotificationRecord[] };

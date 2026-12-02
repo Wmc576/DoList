@@ -3,7 +3,7 @@ import { autoUpdater } from 'electron-updater';
 import { spawn } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
-import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled } from './store';
+import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, getSchedule, saveSchedule, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled } from './store';
 import { logEvent, getLogPath, telemetry } from './logger';
 import { IPC } from '../shared/ipc';
 import { registerSystemReminders, unregisterSystemReminders, runBackgroundReminder, consumeBackgroundNotifications } from './system-reminder';
@@ -16,7 +16,9 @@ import { extractPdfText } from './pdf-service';
 import { recognizeImage } from './ocr-service';
 import { extractTodosLocally } from './local-extract';
 import { parseCalendarLocally } from './local-calendar';
-import { daysLeft, type Todo } from '../shared/types';
+import { parseScheduleText } from '../shared/schedule';
+import * as XLSX from 'xlsx';
+import { daysLeft, type ScheduleType, type Todo } from '../shared/types';
 import { nextDueDate as nextRecurrenceDate } from '../shared/recurrence';
 
 let widgetWindow: BrowserWindow | null = null;
@@ -396,6 +398,27 @@ function applyWidgetMode() {
   widgetWindow?.webContents.send(IPC.settingsChanged, getSettings());
 }
 
+async function readScheduleSource(filePath: string): Promise<{ text: string; hint?: ScheduleType }> {
+  const ext = path.extname(filePath).toLowerCase();
+  const name = path.basename(filePath);
+  const hint: ScheduleType | undefined = /排班|值班|shift|roster/i.test(name)
+    ? 'shift'
+    : /课表|课程|class|course|timetable/i.test(name) ? 'course' : undefined;
+
+  if (ext === '.xlsx' || ext === '.xls') {
+    const book = XLSX.readFile(filePath, { type: 'file' });
+    const text = book.SheetNames.map(sheet => XLSX.utils.sheet_to_csv(book.Sheets[sheet], { blankrows: false })).join('\n');
+    return { text, hint };
+  }
+  if (ext === '.pdf') return { text: await extractPdfText(filePath), hint };
+  if (['.png', '.jpg', '.jpeg', '.bmp', '.webp'].includes(ext)) {
+    const mime = ext === '.jpg' ? 'jpeg' : ext.slice(1);
+    const dataUrl = `data:image/${mime};base64,${fs.readFileSync(filePath).toString('base64')}`;
+    return { text: await recognizeImage(dataUrl), hint };
+  }
+  return { text: fs.readFileSync(filePath, 'utf-8'), hint };
+}
+
 function setupIPC() {
   ipcMain.handle(IPC.getTodos, () => getTodos());
   ipcMain.handle(IPC.addTodo, (_e, todo) => { const list = getTodos(); list.unshift(todo); saveTodos(list); return list; });
@@ -558,6 +581,27 @@ function setupIPC() {
       return { ...cal, parserVersion: 1, rawText: text.slice(0, 20000), sourcePath: result.filePaths[0] };
     } catch (e: any) {
       throw new Error(`校历解析失败：${e.message || '未知错误'}`);
+    }
+  });
+
+  ipcMain.handle(IPC.getSchedule, () => getSchedule());
+  ipcMain.handle(IPC.setSchedule, (_e, schedule) => { saveSchedule(schedule); return schedule; });
+  ipcMain.handle(IPC.importScheduleFile, async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [
+        { name: '课表 / 排班表', extensions: ['xlsx', 'xls', 'csv', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'bmp', 'webp'] },
+      ],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    try {
+      const { text, hint } = await readScheduleSource(result.filePaths[0]);
+      const schedule = parseScheduleText(text, hint);
+      schedule.sourcePath = result.filePaths[0];
+      saveSchedule(schedule);
+      return schedule;
+    } catch (e: any) {
+      throw new Error(`课表/排班表导入失败：${e?.message || '未知错误'}`);
     }
   });
 
