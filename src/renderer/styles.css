@@ -482,7 +482,11 @@ select option { background: #fff; color: var(--text); border-radius: 10px; paddi
 .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 16px; }
 .setting-row:last-child { border-bottom: none; }
 .setting-label { font-size: 12px; font-weight: 600; }
-.setting-desc { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+/* 辅助说明只面向辅助技术，不再占据视觉空间：结构本身即表达含义 */
+.setting-desc {
+  position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
 .setting-row input[type=text], .setting-row input[type=password], .setting-row input[type=time], .setting-row select { padding: 7px 10px; border: 1px solid #dde3ec; border-radius: 7px; font-size: 12px; width: min(220px, 42%); background: rgba(255,255,255,.92); flex-shrink: 0; }
 .toggle { width: 42px; height: 23px; border-radius: 12px; background: #cbd5e1; position: relative; cursor: pointer; transition: background .2s; flex-shrink: 0; }
 .toggle.on { background: var(--primary); }

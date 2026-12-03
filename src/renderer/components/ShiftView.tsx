@@ -116,7 +116,6 @@ export default function ShiftView({ schedule, onReload }: Props) {
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={importFile}><UploadIcon size={14} />导入排班表</button>
         </div>
       </div>
-      <div className="setting-desc" style={{ marginBottom: 12 }}>排班表按“成员 × 日期”组织，支持班次统计与冲突检查；课表请从左侧独立入口进入。</div>
       {msg && <div className="notice">{msg}</div>}
 
       <div className="card">

@@ -110,7 +110,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
       <div className="content-header"><h2>智能录入</h2></div>
 
       <div className="card">
-        <h3>① 放入通知内容</h3>
+        <h3>输入内容</h3>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={wechatShot}><MonitorIcon size={14} />截图</button>
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
@@ -144,7 +144,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
 
       {status === 'done' && results.length > 0 && (
         <div className="card">
-          <h3>② 确认识别结果（可修改）</h3>
+          <h3>识别结果</h3>
           {results.map((r, i) => (
             <div key={i} style={{ borderBottom: '1px solid var(--border)', padding: '10px 0' }}>
               <div className="form-row">

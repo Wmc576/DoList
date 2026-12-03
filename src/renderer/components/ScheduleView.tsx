@@ -95,7 +95,6 @@ export default function ScheduleView({ schedule, onReload }: Props) {
         </div>
       </div>
 
-      <div className="setting-desc" style={{ marginBottom: 12 }}>课表按“星期 × 节次”组织，适合课程、会议周期安排；排班表请从左侧独立入口进入。</div>
       {msg && <div className="notice">{msg}</div>}
 
       <div className="card schedule-card">

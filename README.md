@@ -7,8 +7,8 @@
 
 ## 当前版本
 
-- **v1.6.3**
-- Windows 安装包：[`releases/待办提醒 Setup 1.6.3.exe`](releases/待办提醒%20Setup%201.6.3.exe)
+- **v1.6.4**
+- Windows 安装包：[`releases/待办提醒 Setup 1.6.4.exe`](releases/待办提醒%20Setup%201.6.4.exe)
 
 安装包为 NSIS 安装程序，安装后会在桌面创建“待办提醒”快捷方式。
 
