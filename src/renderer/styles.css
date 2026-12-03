@@ -263,6 +263,27 @@ body.widget-wide .widget-root.is-expanded { width: 340px; }
 .schedule-entry-actions { display: flex; gap: 3px; margin-top: 4px; opacity: 0; transition: opacity .14s ease; }
 .schedule-entry:hover .schedule-entry-actions { opacity: 1; }
 .schedule-entry-actions button { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; background: rgba(var(--primary-rgb), .10); color: var(--primary); }
+
+/* 排班表：成员 × 日期矩阵，与课表视觉区分 */
+.shift-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.shift-toolbar strong { font-size: 13px; margin: 0 6px; }
+.shift-legend { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.shift-legend-item { font-size: 10px; padding: 3px 8px; border-radius: 10px; background: rgba(0,0,0,.05); }
+.shift-scroll { overflow: auto; max-height: 58vh; border-radius: 12px; }
+.shift-table { border-collapse: separate; border-spacing: 3px; min-width: 100%; font-size: 10px; }
+.shift-table th { position: sticky; top: 0; z-index: 2; background: var(--card-surface-strong); color: var(--muted); font-weight: 600; padding: 6px; border-radius: 8px; min-width: 30px; }
+.shift-table th:first-child { left: 0; z-index: 3; min-width: 72px; }
+.shift-table th.today { background: var(--primary); color: #fff; }
+.shift-table td { padding: 0; }
+.shift-cell { width: 100%; min-width: 30px; min-height: 30px; border-radius: 8px; font-size: 10px; font-weight: 700; transition: transform .18s cubic-bezier(.32,.72,0,1), box-shadow .18s ease; }
+.shift-cell.empty { background: rgba(255,255,255,.45); color: var(--muted); }
+.shift-cell.morning { background: #fff1df; color: #b96a00; }
+.shift-cell.afternoon { background: #e3f1ff; color: #2466a8; }
+.shift-cell.evening { background: #efe5ff; color: #6b45b5; }
+.shift-cell.night { background: #dfe8f5; color: #344b72; }
+.shift-cell.off { background: #e8f4e9; color: #3f8a4a; }
+.shift-cell.other { background: rgba(var(--primary-rgb), .12); color: var(--primary); }
+.shift-cell:not(.empty):hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(30,50,90,.14); }
 .schedule-entry-actions button:last-child { background: rgba(231,76,60,.10); color: var(--danger); }
 .schedule-add { width: 100%; min-height: 24px; border-radius: 6px; display: grid; place-items: center; color: var(--muted); background: rgba(var(--primary-rgb), .05); opacity: 0; transition: opacity .16s ease, background .16s ease; }
 .schedule-cell:hover .schedule-add { opacity: 1; }

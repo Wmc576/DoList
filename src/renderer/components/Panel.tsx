@@ -4,6 +4,7 @@ import { CATEGORIES, daysLeft, formatDueLabel, type CalendarData, type Extracted
 import TodoView from './TodoView';
 import CalendarView from './CalendarView';
 import ScheduleView from './ScheduleView';
+import ShiftView from './ShiftView';
 import SettingsView from './SettingsView';
 import SmartInputView from './SmartInputView';
 import Onboarding from './Onboarding';
@@ -124,7 +125,7 @@ export default function Panel() {
           {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
           {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} mode="course" />}
-          {view === 'shift' && <ScheduleView schedule={shiftSchedule} onReload={reload} mode="shift" />}
+          {view === 'shift' && <ShiftView schedule={shiftSchedule} onReload={reload} />}
           {view === 'settings' && settings && <SettingsView settings={settings} onReload={reload} onChange={setSettings} />}
           {view === 'notifications' && <NotificationsView />}
         </div>

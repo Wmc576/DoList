@@ -41,7 +41,9 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
   });
   const inWeek = (key: string) => key >= week.startDate && key <= week.endDate;
   const activeDate = selectedDate || (inWeek(dateKey(today)) ? dateKey(today) : week.startDate);
-  const monthStart = new Date(start.getFullYear(), start.getMonth() + monthOffset, 1);
+  // 月视图以“今天”为锚点，而不是当前周可能跨到的上个月
+  const monthBase = new Date(today.getFullYear(), today.getMonth(), 1);
+  const monthStart = new Date(monthBase.getFullYear(), monthBase.getMonth() + monthOffset, 1);
   const monthKey = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}`;
   const monthDays = Array.from({ length: 42 }, (_, i) => {
     const d = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - monthStart.getDay() + i);

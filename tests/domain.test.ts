@@ -10,6 +10,7 @@ import { normalizeInputText } from '../src/shared/text-normalize';
 import { validateExtractedTodos, chunkText } from '../src/main/ai-service';
 import { postProcessOcr } from '../src/main/ocr-service';
 import { parseTodosPipeline, fuseTodos } from '../src/shared/nlp-pipeline';
+import { parseShiftText } from '../src/shared/shift-schedule';
 import fixtures from './fixtures/notices.json';
 
 const NOW = new Date(2026, 11, 1); // 2026-12-01 周二
@@ -159,6 +160,14 @@ describe('文本归一化与 AI 校验', () => {
     const local = extractTodosLocally('周五前提交方案。');
     const ai = [{ ...local[0], source: 'ai' as const, confidence: 0.95 }];
     expect(fuseTodos(ai, local).length).toBe(1);
+  });
+
+  it('排班表按日期列解析为独立数据', () => {
+    const shift = parseShiftText('成员\t12-01\t12-02\t12-03\n张三\t早班\t中班\t休息\n李四\t晚班\t早班\t夜班', NOW);
+    expect(shift.type).toBe('shift');
+    expect(shift.entries).toHaveLength(6);
+    expect(shift.entries[0]).toMatchObject({ date: '2026-12-01', employee: '张三', shift: '早班' });
+    expect(shift.periods).toEqual(['张三', '李四']);
   });
 });
 

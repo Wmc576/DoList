@@ -18,6 +18,7 @@ export const IPC = {
   getSchedule: 'get-schedule',
   setSchedule: 'set-schedule',
   importScheduleFile: 'import-schedule-file',
+  importShiftFile: 'import-shift-file',
   getNotifications: 'get-notifications',
   clearNotifications: 'clear-notifications',
   markNotificationHandled: 'mark-notification-handled',
@@ -82,6 +83,7 @@ export interface IpcInvokeMap {
   'get-schedule': { args: [('course' | 'shift')?]; result: any };
   'set-schedule': { args: [any, ('course' | 'shift')?]; result: any };
   'import-schedule-file': { args: [('course' | 'shift')?]; result: any };
+  'import-shift-file': { args: []; result: any };
   'get-notifications': { args: []; result: NotificationRecord[] };
   'clear-notifications': { args: []; result: boolean };
   'mark-notification-handled': { args: [string]; result: NotificationRecord[] };

@@ -18,6 +18,7 @@ import { parseCalendarLocally } from './local-calendar';
 import { startGlobalInput, stopGlobalInput, type GlobalMouseEvent } from './global-input';
 import { sheetToTsv } from './sheet-rows';
 import { parseScheduleText } from '../shared/schedule';
+import { parseShiftText } from '../shared/shift-schedule';
 import { parseTodosPipeline, fuseTodos } from '../shared/nlp-pipeline';
 import * as XLSX from 'xlsx';
 import { daysLeft, type ScheduleType, type Todo } from '../shared/types';
@@ -713,6 +714,23 @@ function setupIPC() {
       return schedule;
     } catch (e: any) {
       throw new Error(`课表/排班表导入失败：${e?.message || '未知错误'}`);
+    }
+  });
+
+  ipcMain.handle(IPC.importShiftFile, async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openFile'],
+      filters: [{ name: '排班表', extensions: ['xlsx', 'xls', 'csv', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'bmp', 'webp'] }],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    try {
+      const { text } = await readScheduleSource(result.filePaths[0]);
+      const schedule = parseShiftText(text);
+      schedule.sourcePath = result.filePaths[0];
+      saveSchedule(schedule, 'shift');
+      return schedule;
+    } catch (e: any) {
+      throw new Error(`排班表导入失败：${e?.message || '未知错误'}`);
     }
   });
 

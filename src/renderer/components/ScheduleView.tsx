@@ -87,7 +87,7 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
   return (
     <>
       <div className="content-header">
-        <h2>{t('schedule')}</h2>
+        <h2>{data.name || (mode === 'shift' ? t('shiftSchedule') : t('courseSchedule'))}</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => openDraft(today, 1)}><PlusIcon size={14} />{t('add')}</button>
           <button className="btn btn-ghost" onClick={clearAll} disabled={!data.entries.length}>{t('clear')}</button>

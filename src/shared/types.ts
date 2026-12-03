@@ -66,6 +66,12 @@ export interface ScheduleEntry {
   teacher?: string;
   weeks?: string;
   note?: string;
+  /** 排班表：日期 YYYY-MM-DD */
+  date?: string;
+  /** 排班表：成员姓名 */
+  employee?: string;
+  /** 排班表：班次代码，如 早 / 中 / 晚 / 休 */
+  shift?: string;
 }
 
 export interface ScheduleData {

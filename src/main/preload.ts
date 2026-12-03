@@ -24,6 +24,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getSchedule: (type?: 'course' | 'shift') => invoke('get-schedule', type),
   setSchedule: (schedule: any, type?: 'course' | 'shift') => invoke('set-schedule', schedule, type),
   importScheduleFile: (type?: 'course' | 'shift') => invoke('import-schedule-file', type),
+  importShiftFile: () => invoke('import-shift-file'),
   getNotifications: () => invoke('get-notifications'),
   clearNotifications: () => invoke('clear-notifications'),
   markNotificationHandled: (id: string) => invoke('mark-notification-handled', id),

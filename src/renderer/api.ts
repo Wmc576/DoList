@@ -23,6 +23,7 @@ export interface ElectronAPI {
   getSchedule(type?: 'course' | 'shift'): Promise<ScheduleData>;
   setSchedule(schedule: ScheduleData, type?: 'course' | 'shift'): Promise<ScheduleData>;
   importScheduleFile(type?: 'course' | 'shift'): Promise<ScheduleData | null>;
+  importShiftFile(): Promise<ScheduleData | null>;
   getNotifications(): Promise<NotificationRecord[]>;
   clearNotifications(): Promise<boolean>;
   markNotificationHandled(id: string): Promise<import('../shared/types').NotificationRecord[]>;

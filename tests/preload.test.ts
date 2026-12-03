@@ -17,6 +17,7 @@ describe('preload 打包安全', () => {
     expect(IPC.globalKey).toBe('global-key');
     expect(IPC.globalMouse).toBe('global-mouse');
     expect(IPC.setHitRegions).toBe('set-hit-regions');
+    expect(IPC.importShiftFile).toBe('import-shift-file');
     expect(source).toContain("ipcRenderer.on('global-key'");
     expect(source).toContain("ipcRenderer.on('global-mouse'");
   });
