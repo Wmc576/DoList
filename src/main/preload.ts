@@ -1,5 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { IPC, type IpcInvokeChannel, type IpcInvokeMap } from '../shared/ipc';
+// 沙箱 preload 不能加载本地模块，这里只保留类型导入；
+// 通道名直接写字符串，避免打包后加载本地模块失败导致 electronAPI 未注入。
+import type { IpcInvokeChannel, IpcInvokeMap } from '../shared/ipc';
 
 function invoke<K extends IpcInvokeChannel>(channel: K, ...args: IpcInvokeMap[K]['args']): Promise<IpcInvokeMap[K]['result']> {
   return ipcRenderer.invoke(channel, ...args) as Promise<IpcInvokeMap[K]['result']>;
@@ -54,7 +56,22 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onShotRealtime: (cb: (value: boolean) => void) => ipcRenderer.on('shot-realtime', (_e, value) => cb(value)),
   onWidgetOpacity: (cb: (v: number) => void) => ipcRenderer.on('widget-opacity', (_e, v) => cb(v)),
   onSettingsChanged: (cb: (s: any) => void) => ipcRenderer.on('settings-changed', (_e, s) => cb(s)),
-  onWidgetExpanded: (cb: (expanded: boolean) => void) => ipcRenderer.on('widget-expanded-changed', (_e, expanded) => cb(expanded)),
+  onWidgetExpanded: (cb: (state: { expanded: boolean; offsetX: number; offsetY: number }) => void) => ipcRenderer.on('widget-expanded-changed', (_e, state) => cb(state)),
+  setHitRegions: (regions: { x: number; y: number; width: number; height: number }[]) => ipcRenderer.send('set-hit-regions', regions),
+  onGlobalMouse: (cb: (event: {
+    type: 'mousemove' | 'mousedown' | 'mouseup' | 'wheel';
+    x: number; y: number; ndcX?: number; ndcY?: number;
+    button?: 'Left' | 'Middle' | 'Right'; direction?: number;
+  }) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, event: Parameters<typeof cb>[0]) => cb(event);
+    ipcRenderer.on('global-mouse', handler);
+    return () => ipcRenderer.removeListener('global-mouse', handler);
+  },
+  onGlobalKey: (cb: (event: { type: 'keydown' | 'keyup'; code: string }) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, event: { type: 'keydown' | 'keyup'; code: string }) => cb(event);
+    ipcRenderer.on('global-key', handler);
+    return () => ipcRenderer.removeListener('global-key', handler);
+  },
   onReminderData: (cb: (d: { title: string; body: string }) => void) => ipcRenderer.on('reminder-data', (_e, d) => cb(d)),
   reminderDismiss: () => ipcRenderer.send('reminder-dismiss'),
   reminderSnooze: () => ipcRenderer.send('reminder-snooze'),

@@ -1,0 +1,20 @@
+[
+  {
+    "name": "学校通知",
+    "text": "请各位老师于11月27日前提交本月教案。下周一前完成月考成绩录入。",
+    "expectedTitles": ["提交本月教案", "完成月考成绩录入"],
+    "expectedDates": ["2026-11-27", "2026-12-07"]
+  },
+  {
+    "name": "长段落",
+    "text": "请于11月27日前提交本月教案，下周一前完成月考成绩录入，周五下午三点组织教研组会议，务必统计学生出勤情况。",
+    "expectedTitles": ["提交本月教案", "完成月考成绩录入", "组织教研组会议", "统计学生出勤情况"],
+    "expectedDates": ["2026-11-27", "2026-12-07"]
+  },
+  {
+    "name": "中英混排",
+    "text": "Please submit teaching plan before Dec 5. December 2: check student attendance.",
+    "expectedTitles": ["submit teaching plan", "check student attendance"],
+    "expectedDates": ["2026-12-05", "2026-12-02"]
+  }
+]

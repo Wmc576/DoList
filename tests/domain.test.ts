@@ -6,6 +6,11 @@ import { extractTodosLocally } from '../src/main/local-extract';
 import { parseCalendarLocally } from '../src/main/local-calendar';
 import { currentWeekInfo } from '../src/main/calendar-service';
 import { parseBatchText } from '../src/shared/batch-import';
+import { normalizeInputText } from '../src/shared/text-normalize';
+import { validateExtractedTodos, chunkText } from '../src/main/ai-service';
+import { postProcessOcr } from '../src/main/ocr-service';
+import { parseTodosPipeline, fuseTodos } from '../src/shared/nlp-pipeline';
+import fixtures from './fixtures/notices.json';
 
 const NOW = new Date(2026, 11, 1); // 2026-12-01 周二
 
@@ -18,6 +23,11 @@ describe('日期解析', () => {
     expect(resolveDate('明天交材料', NOW)).toBe('2026-12-02');
     expect(resolveDate('下周一开会', NOW)).toBe('2026-12-07');
     expect(resolveDate('月底总结', NOW)).toBe('2026-12-31');
+  });
+  it('解析扩展日期', () => {
+    expect(resolveDate('下周末前提交', NOW)).toBe('2026-12-12');
+    expect(resolveDate('下个月5日', NOW)).toBe('2027-01-05');
+    expect(resolveDate('3个工作日后', NOW)).toBe('2026-12-04');
   });
 });
 
@@ -62,6 +72,87 @@ describe('本地事项提取', () => {
     expect(items[0].title).toContain('提交本月教案');
     expect(items[0].dueDate).toBe('2026-11-27');
     expect(items[1].dueDate).toBe('2026-12-07');
+  });
+
+  it('从一段话提炼多件事及关键信息', () => {
+    const items = extractTodosLocally('请各位老师于11月27日前提交本月教案，下周一前完成月考成绩录入，周五下午三点组织教研组会议，务必统计学生出勤情况。');
+    expect(items.length).toBe(4);
+    expect(items.map(i => i.title).join('|')).toContain('提交本月教案');
+    expect(items.map(i => i.title).join('|')).toContain('完成月考成绩录入');
+    expect(items.map(i => i.title).join('|')).toContain('组织教研组会议');
+    expect(items.map(i => i.title).join('|')).toContain('统计学生出勤情况');
+    expect(items[0].dueDate).toBe('2026-11-27');
+    expect(items[1].dueDate).toBe('2026-12-07');
+    expect(items.some(i => i.category === '教务')).toBe(true);
+    expect(items.some(i => i.priority === 'high')).toBe(true);
+  });
+
+  it('同上继承上下文，延期修改上一条', () => {
+    const items = extractTodosLocally('周五前提交教案。同上，统计出勤。延期到下周一。');
+    expect(items.length).toBe(2);
+    expect(items[0].dueDate).toBe('2026-12-04');
+    expect(items[1].title).toContain('同上');
+    expect(items[1].dueDate).toBe('2026-12-07');
+  });
+
+  it('同天同名不同备注不去重', () => {
+    const items = extractTodosLocally('周五前提交本月教案（教务处），周五前提交本月教案（教研室，附电子版）。');
+    expect(items.length).toBe(2);
+  });
+});
+
+describe('文本归一化与 AI 校验', () => {
+  it('归一化全角字符、HTML 与 URL', () => {
+    const out = normalizeInputText('请于１２月５日前提交＜b＞教案＜/b＞ https://example.com  🎉');
+    expect(out).toContain('12月5日前提交');
+    expect(out).not.toContain('<b>');
+    expect(out).not.toContain('example.com');
+  });
+
+  it('拒绝结构错误的 AI 返回', () => {
+    expect(() => validateExtractedTodos({ title: 'x' })).toThrow();
+    const result = validateExtractedTodos([{ title: '提交教案', dueDate: 'bad', category: '未知', priority: '紧急' }]);
+    expect(result.items[0].dueDate).toBe('');
+    expect(result.items[0].category).toBe('其他');
+    expect(result.items[0].priority).toBe('normal');
+    expect(result.items[0].source).toBe('ai');
+  });
+
+  it('长文本按句分段', () => {
+    const text = Array.from({ length: 900 }, (_, i) => `第${i}件事，请于明天完成。`).join('');
+    expect(chunkText(text, 800).length).toBeGreaterThan(1);
+  });
+
+  it('OCR 后处理清理页码与日期斜杠', () => {
+    expect(postProcessOcr('请于12/5前提交\n第 1 页\n教案')).toContain('12-5前提交');
+  });
+
+  it('CSV 引号内逗号不切列', () => {
+    const rows = parseBatchText('"提交本月教案，含附件"\t12月5日\t教务\t高');
+    expect(rows[0].title).toContain('本月教案,含附件');
+  });
+
+  it('取消事项修改上一条', () => {
+    const items = extractTodosLocally('周五前提交教案。取消。');
+    expect(items.length).toBe(1);
+    expect(items[0].title).toContain('已取消');
+    expect(items[0].dueDate).toBe('');
+  });
+
+  it('回归样本集全部通过', () => {
+    for (const fixture of fixtures) {
+      const { items } = parseTodosPipeline(fixture.text);
+      const titles = items.map(i => i.title).join('|');
+      const dates = items.map(i => i.dueDate);
+      for (const title of fixture.expectedTitles) expect(titles).toContain(title);
+      for (const date of fixture.expectedDates) expect(dates).toContain(date);
+    }
+  });
+
+  it('双通道融合不重复且 AI 优先', () => {
+    const local = extractTodosLocally('周五前提交教案。');
+    const ai = [{ ...local[0], source: 'ai' as const, confidence: 0.95 }];
+    expect(fuseTodos(ai, local).length).toBe(1);
   });
 });
 

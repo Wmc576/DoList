@@ -2,7 +2,7 @@ import type { Locale } from './types';
 
 const dict: Record<Locale, Record<string, string>> = {
   'zh-CN': {
-    appTitle: '校园待办提醒', todos: '我的待办', smart: '智能录入', calendar: '效率视图', settings: '设置', notifications: '提醒历史',
+    appTitle: '待办提醒', todos: '我的待办', smart: '智能录入', calendar: '效率视图', settings: '设置', notifications: '提醒历史',
     add: '新建事项', addShort: '添加', title: '事项标题', dueDate: '截止日期', category: '分类', priority: '优先级',
     repeat: '重复', none: '不重复', daily: '每天', weekly: '每周', monthly: '每月', note: '备注', subtasks: '子任务',
     today: '今日聚焦', todayFocus: '今天要做（含逾期）', all: '全部', week: '本周', overdue: '逾期', done: '已完成',
@@ -16,7 +16,7 @@ const dict: Record<Locale, Record<string, string>> = {
     hotkey: '截图快捷键', realtime: '实时画面截图', dailyReminder: '每日汇总提醒', weeklyReminder: '每周汇总提醒', critical: '临界提醒（按事项）', popup: '弹窗提醒',
     repeatReminder: '提醒重复', interval: '重复间隔（分钟）', sound: '提示音', volume: '音量', systemTask: '系统计划任务提醒',
     changeCalendar: '更换校历', autoLaunch: '开机自启动', backup: '数据备份', export: '导出备份', import: '导入恢复', exportIcs: '导出 ICS', exportLogs: '导出日志', update: '检查更新',
-    resetDefault: '恢复默认', saveSettings: '保存设置', onboarding: '欢迎使用校园待办提醒', startUse: '开始使用',
+    resetDefault: '恢复默认', saveSettings: '保存设置', onboarding: '欢迎使用待办提醒', startUse: '开始使用',
     welcome1: '一键智能扫描', welcome1Text: '点击小窗的"智能扫描"，框选学校通知，自动识别文字并提取事项。',
     welcome2: '固定重要卡片', welcome2Text: '点卡片上的图钉，把最重要的事项固定到桌面小窗；卡片可拖动排序、展开查看详情。',
     welcome3: '切换主题与背景', welcome3Text: '点小窗右上角调色板切换 7 套纯色主题（含夜读黑）；设置里还能选自定义图片背景、提醒和开机自启。',
@@ -26,11 +26,12 @@ const dict: Record<Locale, Record<string, string>> = {
     handled: '已处理', lowConfidence: '低置信度，请核对', settingsSaved: '设置已保存', restoredDefault: '已恢复默认', resetToday: '重看引导',
     widgetMode: '悬浮形态', widgetModeDesc: '悬浮球默认收拢、悬停展开；卡片形态常驻展开', petMode: '悬浮球（悬停展开）', cardMode: '常驻卡片（一直展开）',
     petStyle: '桌宠形象', petStyleDesc: '3D 小猫来自开源项目 7paws；玻璃球为内置简约样式', catPet: '7paws 3D 小猫', glassPet: '简约玻璃球',
+    petSize: '桌宠大小', petSizeDesc: '64–200px 拖动调节，展开卡片尺寸不受影响', catCoat: '猫咪花色', catSleep: '睡眠等待（分钟）', catIdle: '闲置自由动作', catShowKeyboard: '显示键盘', catShowMouse: '显示鼠标', catFollowKeys: '跟随键盘输入', catLeftHanded: '左手习惯',
     weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '周期计划', workday: '工作日',
     schedule: '课表 / 排班表', scheduleImport: '一键导入', scheduleImporting: '正在识别课表/排班表…', scheduleImportFailed: '导入失败，请检查文件格式', scheduleImportHint: '支持 Excel / CSV / PDF / 图片 / TXT', courseSchedule: '课程表', shiftSchedule: '排班表', period: '节次', clear: '清空',
   },
   'en-US': {
-    appTitle: 'Campus Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'Efficiency', settings: 'Settings', notifications: 'Reminders',
+    appTitle: 'Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'Efficiency', settings: 'Settings', notifications: 'Reminders',
     add: 'New Todo', addShort: 'Add', title: 'Title', dueDate: 'Due date', category: 'Category', priority: 'Priority',
     repeat: 'Repeat', none: 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', note: 'Note', subtasks: 'Subtasks',
     today: 'Today', todayFocus: 'Today (incl. overdue)', all: 'All', week: 'This Week', overdue: 'Overdue', done: 'Done',
@@ -54,6 +55,7 @@ const dict: Record<Locale, Record<string, string>> = {
     handled: 'Handled', lowConfidence: 'Low confidence, please verify', settingsSaved: 'Settings saved', restoredDefault: 'Restored default', resetToday: 'Replay guide',
     widgetMode: 'Widget form', widgetModeDesc: 'Pet collapses by default and expands on hover; Card stays expanded', petMode: 'Pet (hover to expand)', cardMode: 'Card (always expanded)',
     petStyle: 'Pet appearance', petStyleDesc: '3D cat powered by open-source 7paws; glass orb is built-in', catPet: '7paws 3D cat', glassPet: 'Minimal glass orb',
+    petSize: 'Pet size', petSizeDesc: '64–200px; the expanded card size is unchanged', catCoat: 'Cat coat', catSleep: 'Sleep after (minutes)', catIdle: 'Idle actions', catShowKeyboard: 'Show keyboard', catShowMouse: 'Show mouse', catFollowKeys: 'Follow key input', catLeftHanded: 'Left-handed',
     weekRhythm: 'Weekly rhythm', completionRate: 'Completion', dayTodos: 'Todos on this day', noDayTodos: 'No todos for this day', weekPlan: 'Cycle plan', workday: 'Weekdays',
     schedule: 'Timetable / Shifts', scheduleImport: 'One-click import', scheduleImporting: 'Reading timetable…', scheduleImportFailed: 'Import failed, please check the file', scheduleImportHint: 'Excel / CSV / PDF / image / TXT', courseSchedule: 'Timetable', shiftSchedule: 'Shift schedule', period: 'Period', clear: 'Clear',
   },

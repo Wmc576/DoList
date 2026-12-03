@@ -16,6 +16,26 @@ function normalize(text: string): string {
     .replace(/[ \t]{2,}/g, ' ');
 }
 
+/** OCR 后处理：去页码、统一日期符号、清理孤立噪声行 */
+export function postProcessOcr(text: string): string {
+  return text
+    .replace(/第\s*\d{1,3}\s*页(?:\s*共\s*\d{1,3}\s*页?)?/g, '')
+    .replace(/^\s*\d{1,3}\s*$/gm, '')
+    .replace(/(\d{1,2})\s*\/\s*(\d{1,2})/g, '$1-$2')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/** 保留行列结构：Tab 表示不同列，换行表示不同行 */
+function normalizeLayout(text: string): string {
+  return text.replace(/\r\n?/g, '\n')
+    .split('\n')
+    .map(line => line.replace(/\u00a0/g, ' ').replace(/[ \t]+$/, ''))
+    .filter(line => line.trim())
+    .join('\n')
+    .trim();
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
   return new Promise(resolve => {
     let done = false;
@@ -35,7 +55,7 @@ function imagePath(dataUrl: string): string | null {
   return file;
 }
 
-function windowsOcr(dataUrl: string): Promise<string> {
+function windowsOcr(dataUrl: string, layout = false): Promise<string> {
   return new Promise((resolve) => {
     try {
       const file = imagePath(dataUrl);
@@ -43,13 +63,14 @@ function windowsOcr(dataUrl: string): Promise<string> {
       const script = app.isPackaged
         ? path.join(process.resourcesPath, 'app.asar.unpacked', 'assets/ocr.ps1')
         : path.join(__dirname, '../../assets/ocr.ps1');
-      const child = execFile('powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-ImagePath', file],
+      const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-ImagePath', file];
+      if (layout) args.push('-Layout');
+      const child = execFile('powershell.exe', args,
         { timeout: WINDOWS_OCR_TIMEOUT, killSignal: 'SIGKILL', maxBuffer: 4 * 1024 * 1024, encoding: 'utf8', windowsHide: true },
         (err, stdout, stderr) => {
           try { fs.unlinkSync(file); } catch { /* ignore */ }
           if (err) logEvent('WARN', 'windows OCR failed', String(stderr || err.message).slice(0, 200));
-          resolve(err ? '' : normalize(stdout || ''));
+          resolve(err ? '' : postProcessOcr(layout ? normalizeLayout(stdout || '') : normalize(stdout || '')));
         });
       child.on('error', () => { try { fs.unlinkSync(file); } catch { /* ignore */ } resolve(''); });
     } catch (e: any) {
@@ -59,7 +80,7 @@ function windowsOcr(dataUrl: string): Promise<string> {
   });
 }
 
-async function tesseractOcr(dataUrl: string): Promise<string> {
+async function tesseractOcr(dataUrl: string, layout = false): Promise<string> {
   let file: string | null = null;
   try {
     file = imagePath(dataUrl);
@@ -68,7 +89,8 @@ async function tesseractOcr(dataUrl: string): Promise<string> {
     const worker = await createWorker('chi_sim+eng', 1, { logger: () => {} });
     try {
       const result = await worker.recognize(fs.readFileSync(file));
-      return normalize(result.data.text || '');
+      const text = result.data.text || '';
+      return postProcessOcr(layout ? normalizeLayout(text) : normalize(text));
     } finally {
       await worker.terminate();
     }
@@ -80,8 +102,9 @@ async function tesseractOcr(dataUrl: string): Promise<string> {
   }
 }
 
-export async function recognizeImage(dataUrl: string): Promise<string> {
-  const primary = await withTimeout(windowsOcr(dataUrl), WINDOWS_OCR_TIMEOUT + 1500, '');
+export async function recognizeImage(dataUrl: string, options?: { preserveLayout?: boolean }): Promise<string> {
+  const layout = !!options?.preserveLayout;
+  const primary = await withTimeout(windowsOcr(dataUrl, layout), WINDOWS_OCR_TIMEOUT + 1500, '');
   if (primary) return primary;
-  return withTimeout(tesseractOcr(dataUrl), TESSERACT_TIMEOUT, '');
+  return withTimeout(tesseractOcr(dataUrl, layout), TESSERACT_TIMEOUT, '');
 }

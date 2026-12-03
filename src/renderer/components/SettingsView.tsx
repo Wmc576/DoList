@@ -1,6 +1,6 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
-import { BACKGROUND_STYLES, DEFAULT_SETTINGS, SCREENSHOT_HOTKEYS, type Settings } from '../../shared/types';
+import { BACKGROUND_STYLES, CAT_COATS, CAT_LAYOUTS, CAT_SHAPES, DEFAULT_EXTRACT_RULES, DEFAULT_SETTINGS, SCREENSHOT_HOTKEYS, type Settings } from '../../shared/types';
 import { useI18n } from '../hooks/useI18n';
 import {
   BellIcon, CalendarIcon, DownloadIcon, GithubIcon, ImageIcon, MonitorIcon, MoonIcon,
@@ -17,14 +17,40 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const [msg, setMsg] = useState('');
   const [open, setOpen] = useState<Record<Group, boolean>>({ ai: true, appearance: true, capture: true, reminder: true, data: true });
   const imageRef = useRef<HTMLInputElement>(null);
+  const settingsRef = useRef<Settings>(settings);
+  const saveTimer = useRef<number | null>(null);
+  const [saving, setSaving] = useState(false);
 
-  const update = (patch: Partial<Settings>) => setLocal(prev => ({ ...prev, ...patch }));
+  const update = (patch: Partial<Settings>) => {
+    const next = { ...settingsRef.current, ...patch };
+    settingsRef.current = next;
+    setLocal(next);
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(async () => {
+      saveTimer.current = null;
+      setSaving(true);
+      try {
+        const saved = await api().setSettings(settingsRef.current);
+        onChange(saved);
+        setMsg('设置已自动保存');
+        window.setTimeout(() => setMsg(''), 1200);
+      } catch {
+        setMsg('设置保存失败，请重试');
+      } finally {
+        setSaving(false);
+      }
+    }, 220);
+  };
   const toggleGroup = (g: Group) => setOpen(o => ({ ...o, [g]: !o[g] }));
 
-  const save = async () => {
-    const saved = await api().setSettings(s);
-    onChange(saved); setMsg(t('settingsSaved')); setTimeout(() => setMsg(''), 2000);
-  };
+  useEffect(() => {
+    settingsRef.current = settings;
+    setLocal(settings);
+  }, [settings]);
+
+  useEffect(() => () => {
+    if (saveTimer.current !== null) window.clearTimeout(saveTimer.current);
+  }, []);
 
   const onImage = (file: File) => {
     const img = new Image(); const reader = new FileReader();
@@ -67,8 +93,8 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
       <div className="content-header">
         <h2>{t('settings')}</h2>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button className="btn btn-ghost" onClick={() => { setLocal(DEFAULT_SETTINGS); setMsg('已恢复默认，点"保存设置"生效'); }}>恢复默认</button>
-          <button className="btn btn-primary" onClick={save}>保存设置</button>
+          <button className="btn btn-ghost" onClick={() => { update(DEFAULT_SETTINGS); setMsg('已恢复默认，正在自动保存'); }}>恢复默认</button>
+          <span className="muted" style={{ fontSize: 11, alignSelf: 'center' }}>{saving ? '正在保存…' : '设置修改后自动保存'}</span>
         </div>
       </div>
       {msg && <div className="notice success">{msg}</div>}
@@ -81,14 +107,44 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">我同意发送内容到 AI 服务</div><div className="setting-desc">未勾选时始终使用本地 OCR 与本地提取，不联网</div></div><div className={`toggle ${s.aiConsent ? 'on' : ''}`} role="switch" aria-checked={s.aiConsent} onClick={() => update({ aiConsent: !s.aiConsent })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('extractRules')}</div><div className="setting-desc">JSON 格式：分类关键词、高/低优先级关键词；留空使用默认规则</div></div></div>
         <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 11, fontFamily: 'monospace' }} />
+        <div className="setting-row"><div><div className="setting-label">自定义词典</div><div className="setting-desc">学校、部门、教师或活动名，用逗号分隔；用于提升切词与标题准确度</div></div></div>
+        <textarea value={(() => { try { return (JSON.parse(s.extractRulesJson).dictionary || []).join('，'); } catch { return ''; } })()}
+          onChange={e => {
+            let base: any = {};
+            try { base = JSON.parse(s.extractRulesJson); } catch { base = DEFAULT_EXTRACT_RULES; }
+            update({ extractRulesJson: JSON.stringify({ ...base, dictionary: e.target.value.split(/[,，\n]/).map(x => x.trim()).filter(Boolean) }) });
+          }}
+          placeholder="例如：浙江省机电技师学院，教务处，李老师" style={{ width: '100%', minHeight: 46, fontSize: 11 }} />
       </>)}
 
       {section('appearance', <MonitorIcon size={16} />, t('appearance'), <>
         <div className="setting-row"><div><div className="setting-label">背景透明度</div><div className="setting-desc">仅卡片背景变透明，文字始终清晰</div></div><input type="range" className="range" min="0.2" max="1" step="0.05" value={s.opacity} onChange={e => { const v = Number(e.target.value); update({ opacity: v }); api().setWidgetOpacity(v); }} /></div>
         <div className="setting-row"><div><div className="setting-label">内容密度</div><div className="setting-desc">紧凑适合小屏，标准更易读</div></div><select value={s.density} onChange={e => update({ density: e.target.value as Settings['density'] })}><option value="standard">标准</option><option value="compact">紧凑</option></select></div>
         <div className="setting-row"><div><div className="setting-label">{t('widgetMode')}</div><div className="setting-desc">{t('widgetModeDesc')}</div></div><select value={s.widgetMode || 'pet'} onChange={e => update({ widgetMode: e.target.value as Settings['widgetMode'] })}><option value="pet">{t('petMode')}</option><option value="card">{t('cardMode')}</option></select></div>
-        {(s.widgetMode || 'pet') === 'pet' && <div className="setting-row"><div><div className="setting-label">{t('petStyle')}</div><div className="setting-desc">{t('petStyleDesc')}</div></div><select value={s.petStyle || 'cat'} onChange={e => update({ petStyle: e.target.value as Settings['petStyle'] })}><option value="cat">{t('catPet')}</option><option value="glass">{t('glassPet')}</option></select></div>}
-        {(s.widgetMode || 'pet') === 'pet' && (s.petStyle || 'cat') === 'cat' && <div className="setting-row"><div><div className="setting-label">桌宠内核</div><div className="setting-desc">7paws · MIT · 版权所有 © 2026 7wdn</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/7wdn/7paws')}><GithubIcon size={13} />查看开源项目</button></div>}
+        {(s.widgetMode || 'pet') === 'pet' && <>
+          <div className="setting-row"><div><div className="setting-label">{t('petStyle')}</div><div className="setting-desc">{t('petStyleDesc')}</div></div><select value={s.petStyle || 'cat'} onChange={e => update({ petStyle: e.target.value as Settings['petStyle'] })}><option value="cat">{t('catPet')}</option><option value="glass">{t('glassPet')}</option></select></div>
+          <div className="setting-row"><div><div className="setting-label">{t('petSize')}</div><div className="setting-desc">{t('petSizeDesc')}</div></div><input type="range" className="range" min="64" max="200" step="2" value={s.petSize || 132} onChange={e => update({ petSize: Number(e.target.value) })} style={{ width: 180 }} /><span className="muted" style={{ fontSize: 11, minWidth: 42 }}>{s.petSize || 132}px</span></div>
+          {(s.petStyle || 'cat') === 'cat' && <>
+            <div className="setting-row"><div><div className="setting-label">{t('catCoat')}</div><div className="setting-desc">7paws 内置 13 种花色；暹罗猫更接近示例效果</div></div><select value={s.catCoat || 'siamese'} onChange={e => update({ catCoat: e.target.value })}>{CAT_COATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
+            <div className="setting-row"><div><div className="setting-label">键盘类型</div><div className="setting-desc">桌宠面前的键盘配列，鼠标会跟随左右手设置</div></div><select value={s.catLayout || '65'} onChange={e => update({ catLayout: e.target.value as Settings['catLayout'] })}>{CAT_LAYOUTS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}</select></div>
+            <div className="setting-row"><div><div className="setting-label">猫咪体型</div><div className="setting-desc">切换头身比例、耳朵和尾巴大小</div></div><select value={s.catShape || 'default'} onChange={e => update({ catShape: e.target.value as Settings['catShape'] })}>{CAT_SHAPES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></div>
+            <div className="setting-row"><div><div className="setting-label">自定义颜色</div><div className="setting-desc">留空使用所选花色的原色；填写后覆盖毛色 / 斑块 / 眼睛</div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+              <input type="color" aria-label="毛色" title="毛色" value={s.catFurColor || '#e2d6c0'} onChange={e => update({ catFurColor: e.target.value })} style={{ width: 32, height: 26, padding: 0, border: 'none', background: 'none' }} />
+              <input type="color" aria-label="斑块色" title="斑块色" value={s.catPatchColor || '#2e2521'} onChange={e => update({ catPatchColor: e.target.value })} style={{ width: 32, height: 26, padding: 0, border: 'none', background: 'none' }} />
+              <input type="color" aria-label="眼睛色" title="眼睛色" value={s.catEyeColor || '#8fbde8'} onChange={e => update({ catEyeColor: e.target.value })} style={{ width: 32, height: 26, padding: 0, border: 'none', background: 'none' }} />
+              <button className="btn btn-ghost" onClick={() => update({ catFurColor: '', catPatchColor: '', catEyeColor: '' })}>恢复原色</button>
+            </div></div>
+            <div className="setting-row"><div><div className="setting-label">{t('catSleep')}</div><div className="setting-desc">无操作后进入睡眠状态</div></div><input type="number" min="1" max="120" value={s.catSleepMinutes ?? 10} onChange={e => update({ catSleepMinutes: Math.max(1, Math.min(120, parseInt(e.target.value) || 1)) })} style={{ width: 100 }} /></div>
+            <div className="setting-row"><div><div className="setting-label">{t('catIdle')}</div><div className="setting-desc">伸懒腰、打哈欠、舔毛等随机动作</div></div><div className={`toggle ${s.catIdleActions !== false ? 'on' : ''}`} onClick={() => update({ catIdleActions: s.catIdleActions === false })} /></div>
+            <div className="setting-row"><div><div className="setting-label">{t('catShowKeyboard')} / {t('catShowMouse')}</div><div className="setting-desc">显示桌宠面前的键盘与小鼠标</div></div><div style={{ display: 'flex', gap: 8 }}><div className={`toggle ${s.catShowKeyboard !== false ? 'on' : ''}`} onClick={() => update({ catShowKeyboard: s.catShowKeyboard === false })} /><div className={`toggle ${s.catShowMouse !== false ? 'on' : ''}`} onClick={() => update({ catShowMouse: s.catShowMouse === false })} /></div></div>
+            <div className="setting-row"><div><div className="setting-label">{t('catFollowKeys')}</div><div className="setting-desc">按键时触发小猫敲键盘（默认全局监听，软件未聚焦也生效）</div></div><div className={`toggle ${s.catFollowKeys ? 'on' : ''}`} onClick={() => update({ catFollowKeys: !s.catFollowKeys })} /></div>
+            <div className="setting-row"><div><div className="setting-label">全局键盘监听</div><div className="setting-desc">通过系统钩子捕获所有窗口的按键；关闭后仅软件窗口聚焦时响应</div></div><div className={`toggle ${s.catGlobalKeys !== false ? 'on' : ''}`} onClick={() => update({ catGlobalKeys: s.catGlobalKeys === false })} /></div>
+            <div className="setting-row"><div><div className="setting-label">全局鼠标监听</div><div className="setting-desc">鼠标在任意窗口移动、点击或滚轮时，小猫也会转头、抬爪和回应</div></div><div className={`toggle ${s.catGlobalMouse !== false ? 'on' : ''}`} onClick={() => update({ catGlobalMouse: s.catGlobalMouse === false })} /></div>
+            <div className="setting-row"><div><div className="setting-label">按键字符提示</div><div className="setting-desc">敲键时在对应键帽上浮出字符；关闭后只敲击不显示</div></div><div className={`toggle ${s.catKeyLabels !== false ? 'on' : ''}`} onClick={() => update({ catKeyLabels: s.catKeyLabels === false })} /></div>
+            <div className="setting-row"><div><div className="setting-label">{t('catLeftHanded')}</div><div className="setting-desc">切换左右手敲击方向</div></div><div className={`toggle ${s.catLeftHanded ? 'on' : ''}`} onClick={() => update({ catLeftHanded: !s.catLeftHanded })} /></div>
+            <div className="setting-row"><div><div className="setting-label">桌宠内核</div><div className="setting-desc">7paws · MIT · 版权所有 © 2026 7wdn</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/7wdn/7paws')}><GithubIcon size={13} />查看开源项目</button></div>
+          </>}
+        </>}
         <div className="setting-row"><div><div className="setting-label">小窗宽度</div><div className="setting-desc">宽屏可显示更长的标题与备注</div></div><select value={s.widgetSize} onChange={e => update({ widgetSize: e.target.value as Settings['widgetSize'] })}><option value="standard">标准 272px</option><option value="wide">宽屏 340px</option></select></div>
         <div className="setting-row"><div><div className="setting-label">界面语言</div><div className="setting-desc">基础界面语言（词条逐步覆盖）</div></div><select value={s.locale} onChange={e => update({ locale: e.target.value as Settings['locale'] })}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></div>
         <div className="form-group stacked" style={{ marginTop: 10 }}>
@@ -149,7 +205,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">{t('telemetry')}</div><div className="setting-desc">仅在同意后向下面端点发送事件；留空则只写本地日志</div></div><div className={`toggle ${s.telemetryEnabled ? 'on' : ''}`} role="switch" aria-checked={s.telemetryEnabled} onClick={() => update({ telemetryEnabled: !s.telemetryEnabled })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('telemetryEndpoint')}</div><div className="setting-desc">可选；接收 POST JSON 的 URL</div></div><input type="text" value={s.telemetryEndpoint} onChange={e => update({ telemetryEndpoint: e.target.value })} placeholder="https://..." /></div>
         <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新查看 3 步使用提示</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('下次启动将显示引导'); }}>重看引导</button></div>
-        <div className="setting-row"><div><div className="setting-label">开发者</div><div className="setting-desc">leo · 开源地址 Wmc576/DoList</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}><GithubIcon size={13} />GitHub 仓库</button></div>
+        <div className="setting-row"><div><div className="setting-label">开发者</div><div className="setting-desc">Leo&Skabq · 开源地址 Wmc576/DoList</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}><GithubIcon size={13} />GitHub 仓库</button></div>
       </>)}
     </>
   );

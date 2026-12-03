@@ -256,8 +256,11 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     mesh.position.set(wx, 0.145, wz); group.add(mesh);
     keyMap.set(spec.code, { code: spec.code, label: spec.label, mesh, base: baseColor, ox: wx - baseCenterX, x: wx, z: wz, down: false, glow: 0 });
   }
-  const mouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  const layout = { id, totalUnits, totalRows, group, base, baseCenterX, keys: keyMap, mouseX, mouseZ: 1.08, mouseAt: V(mouseX, 0, 1.08) };
+  // 宽配列按原公式会把鼠标推到相机视野外；限制到键盘左缘附近，保证仍然看得见
+  const rawMouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
+  const mouseX = totalUnits > 17 ? Math.max(-2.0, rawMouseX) : rawMouseX;
+  const mouseZ = totalUnits > 17 ? 2.3 : 1.08; // 宽键盘更深，鼠标放到键盘前方避免被键帽遮住
+  const layout = { id, totalUnits, totalRows, group, base, baseCenterX, keys: keyMap, mouseX, mouseZ, mouseAt: V(mouseX, 0, mouseZ) };
   LAYOUTS[id] = layout;
   return layout;
 }
@@ -296,6 +299,7 @@ function applyLayout(id) {
   activeLayout = next;
   board = next.group;
   keys = next.keys;
+  fitCamera();
   MOUSE_AT.copy(next.mouseAt);
   mouseGroup.position.set(MOUSE_AT.x, 0, MOUSE_AT.z);
   S.wigX = 0; S.wigZ = 0; S.lastMouse = -1e9;
@@ -642,14 +646,23 @@ const shoulderW = V(0, 0, 0), proj = V(0, 0, 0), tmpGoal = V(0, 0, 0);
 let renderTimer = 0, debugTicks = 0;
 // [7paws] frame budget: high-refresh screens do not need a redraw per vsync, and a resting cat
 // needs far fewer than an active one. Paint at 60 FPS when busy, ~18 FPS idle, ~12 FPS asleep.
-let pauseTimer = 0, paused = false, refreshMs = 16.7, refreshSamples = 0, lastDirectFrame = 0;
+let pauseTimer = 0, paused = false, externalPaused = false, refreshMs = 16.7, refreshSamples = 0, lastDirectFrame = 0;
 const manualRender = !!options.manualRender;
-const scheduleFrame = () => { if (!manualRender) raf = requestAnimationFrame(frame); };
+const scheduleFrame = () => { if (!manualRender && !externalPaused) raf = requestAnimationFrame(frame); };
 // [7paws] input during a pause must not wait for the remaining delay
 function resumeFrameLoop() {
+  if (externalPaused) return;
   if (!paused || !pauseTimer) return;
   window.clearTimeout(pauseTimer); pauseTimer = 0; paused = false;
   if (!dead) raf = requestAnimationFrame(frame);
+}
+// 宽键盘会把小鼠标挤出视野：按配列宽度适当扩大 FOV，保持鼠标可见
+function fitCamera() {
+  const w = Math.max(1, stageEl.clientWidth), h = Math.max(1, stageEl.clientHeight);
+  const boost = activeLayout.totalUnits >= 20 ? 10 : activeLayout.totalUnits >= 17 ? 5 : 0;
+  camera.aspect = w / h;
+  camera.fov = (w / h < 1 ? 38 : 31) + boost;
+  camera.updateProjectionMatrix();
 }
 function frame() {
   const t = performance.now(), realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
@@ -674,7 +687,7 @@ function frame() {
   const busy = settling || (!asleep && (t - S.lastKey < 3000 || t - S.lastMouse < 2400 || S.pet || t < S.happyUntil || mouseOn || mousing || S.chips.length > 0));
   const w = stageEl.clientWidth, h = stageEl.clientHeight; if (!w || !h) { scheduleFrame(); return; }
   zzz.style.fontSize = (w * 0.063) + 'px';
-  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w / h < 1 ? 38 : 31; camera.updateProjectionMatrix(); }
+  if (renderer.domElement.width !== Math.round(w * renderer.getPixelRatio()) || renderer.domElement.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); fitCamera(); }
   if (VIEW.has('a')) S.spin = +VIEW.get('a');
   if (S.spinning) { S.spin += dt * 2.4; if (S.spin >= Math.PI * 2) { S.spin = 0; S.spinning = false; } }
   camera.position.set(Math.sin(S.spin) * CAM.z, CAM.y, Math.cos(S.spin) * CAM.z + (1 - Math.cos(S.spin)) * LOOK.z); camera.lookAt(LOOK);
@@ -736,7 +749,8 @@ function frame() {
   if (t > S.blinkAt) { S.blinkUntil = t + 130; S.blinkAt = t + rnd(2600, 5600); }
   S.lidDir = 1;                      // happy: lower lid rises into an arch; blink and sleep: upper lid comes down
   const lidT = asleep || t < S.blinkUntil || happy || grooming ? 1 : curling ? 0.32 : loafing ? 0.22 : licking || stretching || yawn > 0.25 ? 1 : 0; S.lid += (lidT - S.lid) * (1 - Math.exp(-realDt * (lidT > S.lid ? 34 : 16)));   // eyelids keep real time even if frames are dropped
-  const gx = follow ? clamp(pdx * 2.2, -1, 1) : mousing ? -0.8 * DESK_DIR : looking ? look * 0.5 : S.pointer ? clamp(S.pointer.x * 1.2, -1, 1) : 0, gy = follow ? clamp(pdy * 2.2, -1, 1) : looking || mousing ? 1 : S.pointer ? clamp(S.pointer.y * 1.3, -1, 1) : 0;
+  // [7paws] 放宽斜率，避免屏幕远端视线过早饱和（左右两侧过渡更连续）
+  const gx = follow ? clamp(pdx * 1.35, -1, 1) : mousing ? -0.8 * DESK_DIR : looking ? look * 0.5 : S.pointer ? clamp(S.pointer.x * 1.2, -1, 1) : 0, gy = follow ? clamp(pdy * 1.5, -1, 1) : looking || mousing ? 1 : S.pointer ? clamp(S.pointer.y * 1.3, -1, 1) : 0;
   S.gazeX += (gx - S.gazeX) * ease(9); S.gazeY += (gy - S.gazeY) * ease(9);
   const widen = (looking ? 1.25 : pouncing ? 1.9 : 1) * (1 - 0.3 * fast);
   const ex = 0.37 * P.eyeSpread, ey = P.eyeY, er = 0.205 * P.eyeSize, iry = er * 0.74, c = S.lid, dir = S.lidDir || 1;
@@ -908,6 +922,22 @@ return {
   setLayout(id) {
     applyLayout(id);
   },
+  // [7paws] 读取内置花色调色板，便于上层在它基础上覆盖自定义颜色
+  getCoat(id) {
+    const c = COATS[coatIndex(id)] || COATS[0];
+    return JSON.parse(JSON.stringify(c));
+  },
+  // [7paws] 重置体型后套用指定比例；未给出的参数回到默认值
+  setShape(patch = {}) {
+    SHAPE.forEach(([k, , , , d]) => { P[k] = d; });
+    for (const [k, v] of Object.entries(patch)) {
+      const spec = SHAPE.find(s => s[0] === k);
+      if (!spec || !Number.isFinite(+v)) continue;
+      P[k] = clamp(+v, spec[2], spec[3]);
+    }
+    SHAPE.forEach(([k, , , , d]) => { const input = $('sh-' + k); if (input) input.value = P[k]; });
+    applyShape();
+  },
   setMouseActive() {
     const t = performance.now();
     wake(t);
@@ -936,6 +966,16 @@ return {
     if ('showKeyLabels' in o) {
       showKeyLabels = !!o.showKeyLabels;
       if (!showKeyLabels) { S.chips.forEach(c => c.el.remove()); S.chips = []; }
+    }
+    if ('paused' in o) {
+      externalPaused = !!o.paused;
+      if (externalPaused) {
+        clearTimeout(pauseTimer); pauseTimer = 0; paused = true;
+        cancelAnimationFrame(raf); raf = 0;
+      } else if (!dead) {
+        paused = false; resumeFrameLoop();
+        if (!raf && !pauseTimer) raf = requestAnimationFrame(frame);
+      }
     }
   },
   // [7paws] whole-palette coat (photo-derived); takes the same shape as a COATS entry.

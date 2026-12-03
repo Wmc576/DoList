@@ -18,7 +18,7 @@ export default function Onboarding({ settings, onClose }: Props) {
   return (
     <div className="onboarding-mask">
       <div className="onboarding-card">
-        <h2>欢迎使用校园待办提醒</h2>
+        <h2>欢迎使用待办提醒</h2>
         <p className="subtitle">3 步了解最常用的功能</p>
         <div className="onboarding-steps">
           {STEPS.map((s, i) => (

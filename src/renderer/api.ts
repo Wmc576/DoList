@@ -55,7 +55,14 @@ export interface ElectronAPI {
   onShotRealtime(cb: (value: boolean) => void): void;
   onWidgetOpacity(cb: (v: number) => void): void;
   onSettingsChanged(cb: (s: Settings) => void): void;
-  onWidgetExpanded(cb: (expanded: boolean) => void): void;
+  onWidgetExpanded(cb: (state: { expanded: boolean; offsetX: number; offsetY: number }) => void): void;
+  setHitRegions(regions: { x: number; y: number; width: number; height: number }[]): void;
+  onGlobalKey(cb: (event: { type: 'keydown' | 'keyup'; code: string }) => void): () => void;
+  onGlobalMouse(cb: (event: {
+    type: 'mousemove' | 'mousedown' | 'mouseup' | 'wheel';
+    x: number; y: number; ndcX?: number; ndcY?: number;
+    button?: 'Left' | 'Middle' | 'Right'; direction?: number;
+  }) => void): () => void;
   onReminderData(cb: (d: { title: string; body: string }) => void): void;
   reminderDismiss(): void;
   reminderSnooze(): void;

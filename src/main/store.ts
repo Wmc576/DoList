@@ -130,6 +130,92 @@ export function runMigrations(): void {
     version = 5;
   }
 
+  if (version < 6) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      petSize: settings.petSize || 68,
+      catCoat: settings.catCoat || 'orange',
+      catIdleActions: settings.catIdleActions !== false,
+      catSleepMinutes: settings.catSleepMinutes || 10,
+      catShowKeyboard: settings.catShowKeyboard !== false,
+      catShowMouse: settings.catShowMouse !== false,
+      catFollowKeys: !!settings.catFollowKeys,
+      catLeftHanded: !!settings.catLeftHanded,
+      schemaVersion: 6,
+    };
+    version = 6;
+  }
+
+  if (version < 7) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      catGlobalKeys: settings.catGlobalKeys !== false,
+      schemaVersion: 7,
+    };
+    version = 7;
+  }
+
+  if (version < 8) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      catLayout: settings.catLayout || '65',
+      catShape: settings.catShape || 'default',
+      catFurColor: settings.catFurColor || '',
+      catPatchColor: settings.catPatchColor || '',
+      catEyeColor: settings.catEyeColor || '',
+      // 旧默认 68px / 橘猫升级为示例中的透明暹罗猫悬浮形态
+      petSize: settings.petSize && settings.petSize >= 80 ? settings.petSize : 132,
+      catCoat: settings.catCoat && settings.catCoat !== 'orange' ? settings.catCoat : 'siamese',
+      schemaVersion: 8,
+    };
+    version = 8;
+  }
+
+  if (version < 9) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      // 桌宠按键动作默认走系统级全局键盘监听，窗口未聚焦也生效
+      catFollowKeys: true,
+      catGlobalKeys: settings.catGlobalKeys !== false,
+      schemaVersion: 9,
+    };
+    version = 9;
+  }
+
+  if (version < 10) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      catGlobalMouse: settings.catGlobalMouse !== false,
+      schemaVersion: 10,
+    };
+    version = 10;
+  }
+
+  if (version < 11) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      catKeyLabels: settings.catKeyLabels !== false,
+      schemaVersion: 11,
+    };
+    version = 11;
+  }
+
+  if (version < 12) {
+    settings = {
+      ...DEFAULT_SETTINGS,
+      ...settings,
+      catKeyLabels: false,
+      schemaVersion: 12,
+    };
+    version = 12;
+  }
+
   if (version > 1) store.set('settings', settings);
 
   const cal = store.get('calendar') as any;
@@ -153,7 +239,7 @@ export function exportAll() {
 
 export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; schedule: ScheduleData; notifications: NotificationRecord[] }>): void {
   if (Array.isArray(data.todos)) store.set('todos', data.todos);
-  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 5 });
+  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 12 });
   if (data.calendar && Array.isArray(data.calendar.weeks)) store.set('calendar', { ...data.calendar, parserVersion: data.calendar.parserVersion ?? 1 });
   if (data.schedule && Array.isArray(data.schedule.entries)) store.set('schedule', { ...DEFAULT_SCHEDULE, ...data.schedule, parserVersion: data.schedule.parserVersion ?? 1 });
   if (Array.isArray(data.notifications)) store.set('notifications', data.notifications.slice(0, 100));

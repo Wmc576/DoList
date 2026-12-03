@@ -1,3 +1,7 @@
+export function localToday(now = new Date()): string {
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+}
+
 export function weekdayFor(now: Date, target: number, nextWeek: number): string {
   const d = new Date(now);
   const cur = d.getDay();
@@ -46,5 +50,40 @@ export function resolveDate(text: string, now = new Date()): string {
   if (/月底|月末/.test(text)) {
     const d = new Date(y, m, 0); return iso(y, m, d.getDate());
   }
+  if (/下周末|下星期末/.test(text)) return weekdayFor(now, 6, 1);
+  match = text.match(/(下个月|下月)\s*(\d{1,2})\s*[日号]?/);
+  if (match) {
+    const d = new Date(y, m, +match[2]);
+    return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  match = text.match(/(\d{1,2})\s*个工作日(?:后|内)?/);
+  if (match) {
+    const d = new Date(now);
+    let left = +match[1];
+    while (left > 0) {
+      d.setDate(d.getDate() + 1);
+      if (d.getDay() !== 0 && d.getDay() !== 6) left--;
+    }
+    return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+
+  // 英文日期与相对日期（中英混排通知）
+  const months: Record<string, number> = {
+    jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+    jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+  };
+  match = text.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?/i);
+  if (match) {
+    const month = months[match[1].toLowerCase()];
+    const d = new Date(y, month - 1, +match[2]);
+    return iso(d.getFullYear(), d.getMonth() + 1, d.getDate());
+  }
+  if (/\btomorrow\b/i.test(text)) { const d = new Date(now); d.setDate(d.getDate() + 1); return iso(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+  if (/\btoday\b/i.test(text)) return iso(y, m, now.getDate());
+  const weekdays: Record<string, number> = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+  match = text.match(/\bnext\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+  if (match) return weekdayFor(now, weekdays[match[1].toLowerCase()], 1);
+  match = text.match(/\b(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+  if (match) return weekdayFor(now, weekdays[match[1].toLowerCase()], 0);
   return '';
 }

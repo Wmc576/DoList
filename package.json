@@ -1,6 +1,6 @@
 {
   "name": "school-todo-reminder",
-  "version": "1.1.5",
+  "version": "1.5.2",
   "description": "学校工作桌面待办提醒软件",
   "main": "dist/main/index.js",
   "scripts": {
@@ -18,6 +18,7 @@
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "tesseract.js": "^5.1.1",
+    "uiohook-napi": "^1.5.5",
     "xlsx": "^0.18.5"
   },
   "devDependencies": {
@@ -52,10 +53,17 @@
       "vendor/**/*",
       "assets/**/*"
     ],
+    "extraResources": [
+      {
+        "from": "assets/icon.ico",
+        "to": "assets/icon.ico"
+      }
+    ],
     "asarUnpack": [
       "vendor/pdfjs/**/*",
       "assets/ocr.ps1",
-      "assets/sounds/**/*"
+      "assets/sounds/**/*",
+      "node_modules/uiohook-napi/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -64,7 +72,7 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
+      "createDesktopShortcut": false,
       "include": "build/installer.nsh"
     }
   }

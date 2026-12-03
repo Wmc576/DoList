@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { DEFAULT_SCHEDULE } from '../../shared/schedule';
-import type { ScheduleData, ScheduleEntry } from '../../shared/types';
+import type { ScheduleData, ScheduleEntry, ScheduleType } from '../../shared/types';
 import { CalendarIcon, EditIcon, PlusIcon, TrashIcon, UploadIcon } from './Icons';
 import { useI18n } from '../hooks/useI18n';
 
-interface Props { schedule: ScheduleData | null; onReload(): void; }
+interface Props { schedule: ScheduleData | null; onReload(): void; mode?: ScheduleType; }
 
 interface Draft {
   day: number;
@@ -21,11 +21,11 @@ interface Draft {
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-export default function ScheduleView({ schedule, onReload }: Props) {
+export default function ScheduleView({ schedule, onReload, mode = 'course' }: Props) {
   const t = useI18n();
   const [msg, setMsg] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
-  const data = schedule || DEFAULT_SCHEDULE;
+  const data: ScheduleData = { ...(schedule || DEFAULT_SCHEDULE), type: mode };
   const periods = data.periods?.length ? data.periods : DEFAULT_SCHEDULE.periods;
   const today = (new Date().getDay() + 6) % 7 + 1;
 

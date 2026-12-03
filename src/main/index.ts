@@ -14,9 +14,11 @@ import { currentWeekInfo } from './calendar-service';
 import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar } from './ai-service';
 import { extractPdfText } from './pdf-service';
 import { recognizeImage } from './ocr-service';
-import { extractTodosLocally } from './local-extract';
 import { parseCalendarLocally } from './local-calendar';
+import { startGlobalInput, stopGlobalInput, type GlobalMouseEvent } from './global-input';
+import { sheetToTsv } from './sheet-rows';
 import { parseScheduleText } from '../shared/schedule';
+import { parseTodosPipeline, fuseTodos } from '../shared/nlp-pipeline';
 import * as XLSX from 'xlsx';
 import { daysLeft, type ScheduleType, type Todo } from '../shared/types';
 import { nextDueDate as nextRecurrenceDate } from '../shared/recurrence';
@@ -39,7 +41,9 @@ let shotScale = 1;
 let pendingReminder: { title: string; body: string } | null = null;
 let lastDeleted: Todo | null = null;
 let reducedMotion = false;
-const PET_SIZE = 68;
+function petSize(): number {
+  return Math.max(64, Math.min(200, Math.round(getSettings().petSize || 132)));
+}
 let widgetExpanded = false;
 let widgetContentHeight = 420;
 let widgetAnchor = { x: 0, y: 0 };
@@ -48,6 +52,14 @@ let widgetTweenTimer: NodeJS.Timeout | null = null;
 let widgetTweening = false;
 let lastWidgetBoundsKey = '';
 let widgetOutsideSince = 0;
+let widgetUserDragging = false;
+/** 拖动期间缓存窗口尺寸，避免每次 pointermove 都 getBounds/setBounds */
+let widgetDragSize = { width: 0, height: 0 };
+let widgetHitRegions: { x: number; y: number; width: number; height: number }[] = [];
+let widgetIgnoresMouse = false;
+let collapseResizeTimer: NodeJS.Timeout | null = null;
+let widgetDragWorkArea: Electron.Rectangle | null = null;
+let autoMoveSuppressedUntil = 0;
 
 const DEV_URL = 'http://localhost:5173';
 const isDev = !app.isPackaged;
@@ -62,11 +74,11 @@ function createWidget() {
   const card = (s.widgetMode || 'pet') === 'card';
   widgetContentHeight = 420;
   widgetExpanded = card;
-  const pos = clampWidgetPosition(s.widgetPosition?.x ?? -1, s.widgetPosition?.y ?? -1, PET_SIZE, PET_SIZE);
+  const pos = clampWidgetPosition(s.widgetPosition?.x ?? -1, s.widgetPosition?.y ?? -1, petSize(), petSize());
   widgetAnchor = { x: pos.x, y: pos.y };
-  const w = card ? widgetWidth() : PET_SIZE;
-  const h = card ? widgetContentHeight : PET_SIZE;
-  const bounds = clampWidgetPosition(pos.x + PET_SIZE - w, pos.y + PET_SIZE - h, w, h);
+  const w = card ? widgetWidth() : petSize();
+  const h = card ? widgetContentHeight : petSize();
+  const bounds = clampWidgetPosition(pos.x + petSize() - w, pos.y + petSize() - h, w, h);
   widgetWindow = new BrowserWindow({
     width: w, height: h, frame: false, resizable: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true, x: bounds.x, y: bounds.y,
@@ -81,7 +93,7 @@ function createPanel() {
   const b = getSettings().panelBounds;
   panelWindow = new BrowserWindow({
     width: b?.width ?? 920, height: b?.height ?? 660, minWidth: 760, minHeight: 520,
-    x: b?.x, y: b?.y, frame: false, titleBarStyle: 'hidden',
+    x: b?.x, y: b?.y, frame: false, titleBarStyle: 'hidden', transparent: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
   });
   panelWindow.loadURL(rendererUrl('panel'));
@@ -107,7 +119,7 @@ function createTray() {
   const iconPath = path.join(__dirname, '../../assets/tray.png');
   const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(icon);
-  tray.setToolTip('校园待办提醒');
+  tray.setToolTip('待办提醒');
   tray.on('click', () => createPanel());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开管理面板', click: () => createPanel() },
@@ -301,7 +313,7 @@ function placeWidget(x: number, y: number, w: number, h: number) {
 }
 
 function persistWidgetPosition() {
-  const pos = clampWidgetPosition(widgetAnchor.x, widgetAnchor.y, PET_SIZE, PET_SIZE);
+  const pos = clampWidgetPosition(widgetAnchor.x, widgetAnchor.y, petSize(), petSize());
   widgetAnchor = pos;
   saveSettings({ ...getSettings(), widgetPosition: { x: pos.x, y: pos.y } });
 }
@@ -311,10 +323,11 @@ function widgetMode(): 'pet' | 'card' {
 }
 
 function targetWidgetRect(expanded: boolean): { x: number; y: number; width: number; height: number } {
-  if (!expanded) return { x: widgetAnchor.x, y: widgetAnchor.y, width: PET_SIZE, height: PET_SIZE };
+  if (!expanded) return { x: widgetAnchor.x, y: widgetAnchor.y, width: petSize(), height: petSize() };
   const w = widgetWidth();
   const h = Math.max(120, Math.min(720, Math.round(widgetContentHeight)));
-  return { x: widgetAnchor.x + PET_SIZE - w, y: widgetAnchor.y + PET_SIZE - h, width: w, height: h };
+  // 猫固定在卡片窗口的右上角：y 不做上移，避免顶部被 clamp 后猫瞬移
+  return { x: widgetAnchor.x + petSize() - w, y: widgetAnchor.y, width: w, height: h };
 }
 
 function animateWidgetTo(target: ReturnType<typeof targetWidgetRect>, duration = 200) {
@@ -323,7 +336,17 @@ function animateWidgetTo(target: ReturnType<typeof targetWidgetRect>, duration =
   const from = widgetWindow.getBounds();
   const clamped = clampWidgetPosition(target.x, target.y, target.width, target.height);
   const goal = { ...clamped, width: target.width, height: target.height };
-  const apply = (r: { x: number; y: number; width: number; height: number }) => placeWidget(r.x, r.y, r.width, r.height);
+  const apply = (r: { x: number; y: number; width: number; height: number }) => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    const pos = clampWidgetPosition(r.x, r.y, r.width, r.height);
+    const current = widgetWindow.getBounds();
+    // 尺寸不变时只移动，避免无谓的 resize 触发 WebGL 画布重建
+    if (current.width === r.width && current.height === r.height) {
+      widgetWindow.setPosition(pos.x, pos.y);
+    } else {
+      widgetWindow.setBounds({ x: pos.x, y: pos.y, width: r.width, height: r.height });
+    }
+  };
   if (reducedMotion || duration <= 0) {
     apply(goal); widgetTweening = false; lastWidgetBoundsKey = ''; return;
   }
@@ -336,7 +359,8 @@ function animateWidgetTo(target: ReturnType<typeof targetWidgetRect>, duration =
       widgetTweenTimer = null; widgetTweening = false; return;
     }
     const t = Math.min(1, (Date.now() - start) / duration);
-    const e = 1 - Math.pow(1 - t, 3);
+    // Apple 风格：先快后极缓的指数收尾，避免 cubic 的机械感
+    const e = 1 - Math.pow(1 - t, 5);
     apply({
       x: Math.round(from.x + (goal.x - from.x) * e),
       y: Math.round(from.y + (goal.y - from.y) * e),
@@ -353,18 +377,54 @@ function animateWidgetTo(target: ReturnType<typeof targetWidgetRect>, duration =
 function setWidgetExpanded(expanded: boolean) {
   if (!widgetWindow || widgetWindow.isDestroyed()) return;
   if (widgetMode() === 'card' && !expanded) return;
-  if (widgetExpanded === expanded) {
-    widgetWindow.webContents.send(IPC.widgetExpandedChanged, expanded);
-    return;
-  }
+  const notify = (value: boolean) => {
+    const rect = targetWidgetRect(value);
+    const pos = clampWidgetPosition(rect.x, rect.y, rect.width, rect.height);
+    widgetWindow?.webContents.send(IPC.widgetExpandedChanged, {
+      expanded: value,
+      // 以实际落位后的窗口为准反推偏移，边界 clamp 也不会让猫移动
+      offsetX: value ? widgetAnchor.x - pos.x : 0,
+      offsetY: value ? widgetAnchor.y - pos.y : 0,
+    });
+  };
+  if (widgetExpanded === expanded) { notify(expanded); return; }
+  if (collapseResizeTimer) { clearTimeout(collapseResizeTimer); collapseResizeTimer = null; }
   widgetExpanded = expanded;
-  animateWidgetTo(targetWidgetRect(expanded), 200);
-  if (!expanded) persistWidgetPosition();
-  widgetWindow.webContents.send(IPC.widgetExpandedChanged, expanded);
+  if (widgetTweenTimer) { clearInterval(widgetTweenTimer); widgetTweenTimer = null; }
+  widgetTweening = false;
+  lastWidgetBoundsKey = '';
+  const applyBounds = () => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    const rect = targetWidgetRect(widgetExpanded);
+    const pos = clampWidgetPosition(rect.x, rect.y, rect.width, rect.height);
+    widgetWindow.setBounds({ x: pos.x, y: pos.y, width: rect.width, height: rect.height });
+  };
+  // 展开：窗口马上到位，卡片 CSS 淡入上滑；
+  // 收拢：先让 CSS 把卡片淡出，260ms 后再把窗口缩回猫尺寸，避免“缩到一半再缩回”。
+  if (expanded) applyBounds();
+  else collapseResizeTimer = setTimeout(() => {
+    collapseResizeTimer = null;
+    if (widgetExpanded) return;
+    applyBounds();
+    persistWidgetPosition();
+  }, 260);
+  notify(expanded);
+}
+
+/** 不再做动态 click-through：命中区随猫姿态变化会反复开关忽略鼠标，
+ *  造成拖拽丢事件/抖动。整个悬浮窗始终可接收拖动与双击。 */
+function updateWidgetClickThrough() {
+  if (!widgetWindow || widgetWindow.isDestroyed() || !widgetIgnoresMouse) return;
+  widgetIgnoresMouse = false;
+  widgetWindow.setIgnoreMouseEvents(false);
 }
 
 function monitorWidgetHover() {
-  if (!widgetWindow || widgetWindow.isDestroyed() || widgetMode() === 'card' || widgetTweening) return;
+  updateWidgetClickThrough();
+  if (Date.now() < autoMoveSuppressedUntil) return;
+  if (!widgetWindow || widgetWindow.isDestroyed() || widgetMode() === 'card' || widgetTweening || widgetUserDragging) return;
+  // 3D 小猫要能直接拖动：悬停不再自动展开卡片，改为双击小猫展开
+  if ((getSettings().petStyle || 'cat') === 'cat' && !widgetExpanded) return;
   const b = widgetWindow.getBounds();
   const key = `${b.x},${b.y},${b.width},${b.height}`;
   if (key !== lastWidgetBoundsKey) {
@@ -388,6 +448,8 @@ function animateWidgetHeight(target: number) {
   const h = Math.max(120, Math.min(720, Math.round(target)));
   if (Math.abs(h - widgetContentHeight) <= 4) return;
   widgetContentHeight = h;
+  // 展开/收拢补间期间忽略 ResizeObserver 的高度回传，避免打断 280ms 动画
+  if (widgetTweening) return;
   animateWidgetTo(targetWidgetRect(true), 140);
 }
 
@@ -396,6 +458,42 @@ function applyWidgetMode() {
   if (mode === 'card') setWidgetExpanded(true);
   else setWidgetExpanded(false);
   widgetWindow?.webContents.send(IPC.settingsChanged, getSettings());
+}
+
+/** 桌面猫跟随全局键鼠：系统钩子捕获后按窗口位置换算并转发 */
+function syncGlobalInput() {
+  const s = getSettings();
+  const wantsKeys = !!s.catFollowKeys && s.catGlobalKeys !== false;
+  const wantsMouse = s.catGlobalMouse !== false && (s.petStyle || 'cat') === 'cat';
+  const wanted = (wantsKeys || wantsMouse) && (s.petStyle || 'cat') === 'cat';
+  if (!wanted) { stopGlobalInput(); return; }
+  startGlobalInput((event) => {
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    if (event.type === 'keydown' || event.type === 'keyup') {
+      widgetWindow.webContents.send(IPC.globalKey, event);
+      return;
+    }
+    const mouse = event as GlobalMouseEvent;
+    const b = widgetWindow.getBounds();
+    // uiohook 报的是物理像素，BrowserWindow bounds 是 DIP；先转换，否则缩放屏上坐标会偏掉
+    // uiohook 给的是物理像素，Electron API 拼写是 screenToDipPoint（小写 ip）
+    const dip = screen.screenToDipPoint({ x: mouse.x, y: mouse.y });
+    // 与聚焦时的 7paws pointermove 用同一套窗口相对坐标：近处斜率≈1，远端用 tanh 平滑收束
+    const rx = ((dip.x - b.x) / Math.max(1, b.width)) * 2 - 1;
+    const ry = ((dip.y - b.y) / Math.max(1, b.height)) * 2 - 1;
+    // tanh 在 0 附近导数正好是 1，靠近小猫时与窗口内监听同样灵敏
+    const ndcX = Math.tanh(rx);
+    const ndcY = Math.tanh(ry);
+    widgetWindow.webContents.send(IPC.globalMouse, { ...mouse, ndcX, ndcY });
+  });
+}
+
+/** 读取文本文件，遇到 GBK/GB18030 编码的 CSV 时自动回退 */
+function readTextFile(filePath: string): string {
+  const buf = fs.readFileSync(filePath);
+  const utf8 = buf.toString('utf8');
+  if (!utf8.includes('\uFFFD')) return utf8.replace(/^\uFEFF/, '');
+  try { return new TextDecoder('gb18030').decode(buf); } catch { return utf8.replace(/^\uFEFF/, ''); }
 }
 
 async function readScheduleSource(filePath: string): Promise<{ text: string; hint?: ScheduleType }> {
@@ -407,16 +505,19 @@ async function readScheduleSource(filePath: string): Promise<{ text: string; hin
 
   if (ext === '.xlsx' || ext === '.xls') {
     const book = XLSX.readFile(filePath, { type: 'file' });
-    const text = book.SheetNames.map(sheet => XLSX.utils.sheet_to_csv(book.Sheets[sheet], { blankrows: false })).join('\n');
+    const text = book.SheetNames
+      .map(sheetName => sheetToTsv(book.Sheets[sheetName]))
+      .filter(Boolean)
+      .join('\n');
     return { text, hint };
   }
   if (ext === '.pdf') return { text: await extractPdfText(filePath), hint };
   if (['.png', '.jpg', '.jpeg', '.bmp', '.webp'].includes(ext)) {
     const mime = ext === '.jpg' ? 'jpeg' : ext.slice(1);
     const dataUrl = `data:image/${mime};base64,${fs.readFileSync(filePath).toString('base64')}`;
-    return { text: await recognizeImage(dataUrl), hint };
+    return { text: await recognizeImage(dataUrl, { preserveLayout: true }), hint };
   }
-  return { text: fs.readFileSync(filePath, 'utf-8'), hint };
+  return { text: readTextFile(filePath), hint };
 }
 
 function setupIPC() {
@@ -471,14 +572,19 @@ function setupIPC() {
   ipcMain.handle(IPC.setSettings, (_e, settings) => {
     const oldMode = widgetMode();
     const oldSize = getSettings().widgetSize;
+    const oldPetSize = petSize();
     saveSettings(settings);
     app.setLoginItemSettings({ openAtLogin: !!settings.autoLaunch });
     registerShortcut();
+    syncGlobalInput();
     if (!settings.repeatReminderEnabled) stopRepeat();
     if (oldMode !== widgetMode()) {
       applyWidgetMode();
     } else if (widgetExpanded && oldSize !== settings.widgetSize) {
       animateWidgetTo(targetWidgetRect(true), 180);
+    } else if (!widgetExpanded && oldPetSize !== petSize()) {
+      placeWidget(widgetAnchor.x, widgetAnchor.y, petSize(), petSize());
+      persistWidgetPosition();
     }
     widgetWindow?.webContents.send(IPC.settingsChanged, settings);
     panelWindow?.webContents.send(IPC.settingsChanged, settings);
@@ -524,8 +630,8 @@ function setupIPC() {
   ipcMain.handle(IPC.uninstallApp, async () => {
     const answer = await dialog.showMessageBox({
       type: 'warning', buttons: ['卸载软件', '取消'], defaultId: 1,
-      title: '卸载校园待办提醒',
-      message: '确定要卸载校园待办提醒吗？',
+      title: '卸载待办提醒',
+      message: '确定要卸载待办提醒吗？',
       detail: '将清理软件本体、待办数据、缓存、日志、开机自启和计划任务。此操作不可撤销。',
     });
     if (answer.response !== 0) return false;
@@ -561,11 +667,15 @@ function setupIPC() {
     const settings = getSettings();
     let source = text;
     if (imageBase64 && !source.trim()) source = await recognizeImage(imageBase64);
+    const local = parseTodosPipeline(source, settings.extractRulesJson).items
+      .map(i => ({ ...i, source: imageBase64 ? 'ocr' as const : 'local' as const }));
     if (settings.aiApiKey && settings.aiConsent) {
-      try { return await aiExtractTodos(settings, source, imageBase64); }
-      catch { /* 降级到本地识别 */ }
+      try {
+        const ai = await aiExtractTodos(settings, source, imageBase64);
+        return fuseTodos(ai, local);
+      } catch { /* 降级到本地识别 */ }
     }
-    return extractTodosLocally(source, settings.extractRulesJson);
+    return local;
   });
   ipcMain.handle(IPC.importCalendarPdf, async () => {
     const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'PDF', extensions: ['pdf'] }] });
@@ -633,17 +743,49 @@ function setupIPC() {
   ipcMain.handle(IPC.getWidgetPosition, () => {
     const b = widgetWindow?.getBounds(); return { x: b?.x ?? 0, y: b?.y ?? 0 };
   });
-  ipcMain.on(IPC.setWidgetPosition, (_e, x, y) => widgetWindow?.setPosition(Math.round(x), Math.round(y)));
+  ipcMain.on(IPC.setWidgetPosition, (_e, x, y) => {
+    if (widgetTweenTimer) { clearInterval(widgetTweenTimer); widgetTweenTimer = null; widgetTweening = false; }
+    if (!widgetWindow || widgetWindow.isDestroyed()) return;
+    if (!widgetDragSize.width || !widgetDragSize.height) {
+      const b = widgetWindow.getBounds();
+      widgetDragSize = { width: b.width, height: b.height };
+      // 一次拖拽锁定同一工作区，避免光标经过显示器边缘时边界反复切换导致抖动
+      widgetDragWorkArea = (screen.getDisplayMatching({ x: b.x, y: b.y, width: b.width, height: b.height }) || screen.getPrimaryDisplay()).workArea;
+    }
+    const { width, height } = widgetDragSize;
+    const area = widgetDragWorkArea || screen.getPrimaryDisplay().workArea;
+    const margin = 8;
+    const pos = {
+      x: Math.round(Math.min(Math.max(Math.round(x), area.x + margin), Math.max(area.x + margin, area.x + area.width - width - margin))),
+      y: Math.round(Math.min(Math.max(Math.round(y), area.y + margin), Math.max(area.y + margin, area.y + area.height - height - margin))),
+    };
+    widgetUserDragging = true;
+    widgetOutsideSince = 0;
+    autoMoveSuppressedUntil = Date.now() + 400;
+    // 1:1 跟手：只移动位置，不做阻尼插值（rAF 合并已避免事件洪泛）
+    widgetWindow.setPosition(pos.x, pos.y);
+    widgetAnchor = widgetExpanded
+      ? { x: pos.x + width - petSize(), y: pos.y + height - petSize() }
+      : { x: pos.x, y: pos.y };
+  });
+  ipcMain.on(IPC.setHitRegions, (_e, regions) => {
+    widgetHitRegions = Array.isArray(regions) ? regions.slice(0, 12) : [];
+  });
   ipcMain.on(IPC.saveWidgetPosition, () => persistWidgetPosition());
   ipcMain.on(IPC.resizeWidget, (_e, height) => animateWidgetHeight(height));
   ipcMain.on(IPC.setWidgetExpanded, (_e, expanded) => setWidgetExpanded(!!expanded));
   ipcMain.on(IPC.widgetDragEnd, () => {
     const b = widgetWindow?.getBounds();
+    widgetUserDragging = false;
+    autoMoveSuppressedUntil = Date.now() + 400;
+    widgetDragSize = { width: 0, height: 0 };
+    widgetDragWorkArea = null;
+    lastWidgetBoundsKey = '';
     if (!b) return;
     placeWidget(b.x, b.y, b.width, b.height);
     const placed = widgetWindow?.getBounds() || b;
     widgetAnchor = widgetExpanded
-      ? { x: placed.x + placed.width - PET_SIZE, y: placed.y + placed.height - PET_SIZE }
+      ? { x: placed.x + placed.width - petSize(), y: placed.y + placed.height - petSize() }
       : { x: placed.x, y: placed.y };
     persistWidgetPosition();
   });
@@ -696,7 +838,7 @@ app.whenReady().then(() => {
   consumeBackgroundNotifications();
   logEvent('INFO', 'app start', { version: app.getVersion() });
   telemetry('app_start');
-  setupIPC(); createWidget(); createTray(); registerShortcut();
+  setupIPC(); createWidget(); createTray(); registerShortcut(); syncGlobalInput();
   widgetHoverTimer = setInterval(monitorWidgetHover, 120);
   if (app.isPackaged && getSettings().autoCheckUpdate) {
     autoUpdater.checkForUpdatesAndNotify().catch(() => {});
@@ -707,6 +849,8 @@ app.whenReady().then(() => {
 });
 app.on('activate', () => { if (!widgetWindow) createWidget(); });
 app.on('will-quit', () => {
+  if (collapseResizeTimer) clearTimeout(collapseResizeTimer);
+  stopGlobalInput();
   globalShortcut.unregisterAll();
   if (reminderTimer) clearInterval(reminderTimer);
   if (repeatTimer) clearInterval(repeatTimer);

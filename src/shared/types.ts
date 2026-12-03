@@ -109,6 +109,28 @@ export interface Settings {
   widgetSize: WidgetSize;
   widgetMode: WidgetMode;
   petStyle: PetStyle;
+  petSize: number;
+  catCoat: string;
+  /** 桌面键盘配列：65% / 98% / 104% */
+  catLayout: '65' | '104' | '98';
+  /** 体型预设，映射到 7paws 的比例参数 */
+  catShape: 'default' | 'chubby' | 'slim' | 'kitten' | 'bighead';
+  /** 留空则使用内置花色；填写十六进制颜色可覆盖毛色/斑块/眼睛 */
+  catFurColor: string;
+  catPatchColor: string;
+  catEyeColor: string;
+  catIdleActions: boolean;
+  catSleepMinutes: number;
+  catShowKeyboard: boolean;
+  catShowMouse: boolean;
+  catFollowKeys: boolean;
+  /** 通过系统级键盘钩子跟随全局按键（软件未聚焦时也生效） */
+  catGlobalKeys: boolean;
+  /** 系统级鼠标监听：窗口外移动/点击/滚轮也驱动桌宠 */
+  catGlobalMouse: boolean;
+  /** 按键时在对应键帽上浮出字符提示 */
+  catKeyLabels: boolean;
+  catLeftHanded: boolean;
   locale: Locale;
   aiConsent: boolean;
   realtimeCapture: boolean;
@@ -130,12 +152,16 @@ export interface ExtractedTodo {
   note?: string;
   confidence?: number;
   lowConfidence?: boolean;
+  /** 解析来源，便于用户判断可信度 */
+  source?: 'ai' | 'local' | 'ocr';
 }
 
 export interface ExtractRules {
   categories: Record<string, string[]>;
   highKeywords: string[];
   lowKeywords: string[];
+  /** 用户自定义词：学校、部门、教师、活动名，避免被切错 */
+  dictionary: string[];
 }
 
 export const DEFAULT_EXTRACT_RULES: ExtractRules = {
@@ -147,6 +173,7 @@ export const DEFAULT_EXTRACT_RULES: ExtractRules = {
   },
   highKeywords: ['重要', '务必', '紧急', '尽快', '立即'],
   lowKeywords: ['可选', '自愿', '有空'],
+  dictionary: [],
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -175,13 +202,29 @@ export const DEFAULT_SETTINGS: Settings = {
   widgetSize: 'standard',
   widgetMode: 'pet',
   petStyle: 'cat',
+  petSize: 132,
+  catCoat: 'siamese',
+  catLayout: '65',
+  catShape: 'default',
+  catFurColor: '',
+  catPatchColor: '',
+  catEyeColor: '',
+  catIdleActions: true,
+  catSleepMinutes: 10,
+  catShowKeyboard: true,
+  catShowMouse: true,
+  catFollowKeys: true,
+  catGlobalKeys: true,
+  catGlobalMouse: true,
+  catKeyLabels: false,
+  catLeftHanded: false,
   locale: 'zh-CN',
   aiConsent: false,
   realtimeCapture: false,
   autoCheckUpdate: true,
   edgeSnap: true,
   onboarded: false,
-  schemaVersion: 5,
+  schemaVersion: 12,
   updateUrl: '',
   telemetryEnabled: false,
   telemetryEndpoint: '',
@@ -206,6 +249,38 @@ export const BACKGROUND_STYLES: { value: BackgroundStyle; label: string; hint: s
 ];
 
 export const WIDGET_THEMES: BackgroundStyle[] = ['frost', 'warm', 'mint', 'dusk', 'ocean', 'rose', 'night'];
+
+export const CAT_COATS = [
+  { value: 'tuxedo', label: '奶牛猫' }, { value: 'orange', label: '橘猫' },
+  { value: 'tabby', label: '狸花猫' }, { value: 'calico', label: '三花猫' },
+  { value: 'siamese', label: '暹罗猫' }, { value: 'black', label: '黑猫' },
+  { value: 'white', label: '白猫' }, { value: 'blue', label: '蓝灰猫' },
+  { value: 'gray-white', label: '灰白猫' }, { value: 'orange-white', label: '橘白猫' },
+  { value: 'tortie', label: '玳瑁猫' }, { value: 'cream', label: '奶油猫' },
+  { value: 'silver', label: '银渐层' },
+];
+
+export const CAT_LAYOUTS: { value: NonNullable<Settings['catLayout']>; label: string }[] = [
+  { value: '65', label: '65% 紧凑键盘' },
+  { value: '98', label: '98% 带数字区' },
+  { value: '104', label: '104% 全尺寸' },
+];
+
+export const CAT_SHAPES: { value: NonNullable<Settings['catShape']>; label: string }[] = [
+  { value: 'default', label: '标准' },
+  { value: 'kitten', label: '奶猫（大头短身）' },
+  { value: 'chubby', label: '圆润' },
+  { value: 'slim', label: '纤细' },
+  { value: 'bighead', label: '大头' },
+];
+
+export const CAT_SHAPE_PARAMS: Record<NonNullable<Settings['catShape']>, Record<string, number>> = {
+  default: {},
+  kitten: { headSize: 1.18, headW: 1.08, earSize: 1.12, eyeSize: 1.25, bodyW: 0.82, bodyH: 0.86, legThick: 0.78, footSize: 0.85, tailThick: 0.8 },
+  chubby: { headSize: 1.08, bodyW: 1.22, bodyH: 1.14, legThick: 1.16, footSize: 1.08, tailThick: 1.12 },
+  slim: { headSize: 0.92, headW: 0.9, bodyW: 0.8, bodyH: 1.08, legThick: 0.8, footSize: 0.85, tailThick: 0.78 },
+  bighead: { headSize: 1.36, headW: 1.16, headH: 1.12, eyeSize: 1.16, bodyW: 0.9 },
+};
 
 export const CATEGORIES: Category[] = ['教务', '教学', '学生', '个人', '其他'];
 

@@ -1,7 +1,7 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '../api';
 import {
-  BACKGROUND_STYLES, WIDGET_THEMES, daysLeft, formatDueLabel,
+  BACKGROUND_STYLES, CAT_SHAPE_PARAMS, WIDGET_THEMES, daysLeft, formatDueLabel,
   type BackgroundStyle, type ExtractedTodo, type Settings, type Todo,
 } from '../../shared/types';
 import {
@@ -19,6 +19,16 @@ interface WeekInfo {
 
 interface CatApi {
   setOptions(options: Record<string, unknown>): void;
+  setLayout(id: string): void;
+  getCoat(id: string): Record<string, any>;
+  setCustomCoat(coat: Record<string, any>): void;
+  setShape(patch: Record<string, number>): void;
+  /** 归一化命中区 [x, y, w, h]，范围 0..1 */
+  hitRegions(): [number, number, number, number][];
+  setInput(keys: Set<string>, buttons: Set<string>): void;
+  setPointerNdc(x: number, y: number): void;
+  mouseWheel(direction: number): void;
+  tap(side: 'Left' | 'Right'): void;
   mouseMoved(): void;
   destroy(): void;
 }
@@ -57,9 +67,25 @@ export default function Widget() {
   const [petExpanded, setPetExpanded] = useState(false);
   const [widgetMode, setWidgetMode] = useState<Settings['widgetMode']>('pet');
   const [catFailed, setCatFailed] = useState(false);
+  const [catReady, setCatReady] = useState(0);
+  const [renderCollapsed, setRenderCollapsed] = useState(true);
+  const [isShowCard, setIsShowCard] = useState(false);
+  const [catOffset, setCatOffset] = useState({ x: 0, y: 0 });
   const dragId = useRef<string | null>(null);
   const petHostRef = useRef<HTMLDivElement>(null);
   const catApiRef = useRef<CatApi | null>(null);
+  const petDragRef = useRef<{
+    offsetX: number; offsetY: number; winX: number; winY: number; startX: number; startY: number; moved: boolean;
+  } | null>(null);
+  const localKeysRef = useRef<Set<string>>(new Set());
+  const globalKeysRef = useRef<Set<string>>(new Set());
+  const mouseButtonsRef = useRef<Set<string>>(new Set());
+  const dragFrameRef = useRef<number | null>(null);
+  const pendingDragPosRef = useRef<{ x: number; y: number } | null>(null);
+  const widgetPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const lastExpandRequestRef = useRef(0);
+  const lastDragEndRef = useRef(0);
+  const commitDragEndRef = useRef(false);
   const didDrag = useRef(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -72,8 +98,14 @@ export default function Widget() {
   });
 
   const load = async () => {
-    const [t, w, s] = await Promise.all([api().getTodos(), api().getWeekInfo(), api().getSettings()]);
+    const [t, w, s, p] = await Promise.all([api().getTodos(), api().getWeekInfo(), api().getSettings(), api().getWidgetPosition()]);
     setTodos(t); setWeekInfo(w); setSettings(s); setWidgetMode(s.widgetMode || 'pet');
+    widgetPosRef.current = p;
+  };
+
+  const syncCatInput = () => {
+    const keys = new Set([...localKeysRef.current, ...globalKeysRef.current]);
+    catApiRef.current?.setInput(keys, mouseButtonsRef.current);
   };
 
   useEffect(() => {
@@ -85,17 +117,22 @@ export default function Widget() {
       idleTimer = window.setTimeout(() => document.body.classList.add('idle'), 30000);
     };
     window.addEventListener('mousemove', wake);
+    const refreshPos = () => { api().getWidgetPosition().then(p => { widgetPosRef.current = p; }).catch(() => {}); };
+    window.addEventListener('focus', refreshPos);
     load();
-    api().onSettingsChanged((s) => { setSettings(s); setWidgetMode(s.widgetMode || 'pet'); });
-    api().onWidgetExpanded((expanded) => {
-      setPetExpanded(expanded);
-      if (!expanded) { setScanDockOpen(false); setShowThemes(false); }
+    api().onSettingsChanged((s) => { setSettings(s); setWidgetMode(s.widgetMode || 'pet'); refreshPos(); });
+    api().onWidgetExpanded((state) => {
+      setPetExpanded(state.expanded);
+      setCatOffset({ x: state.offsetX, y: state.offsetY });
+      if (!state.expanded) { setScanDockOpen(false); setShowThemes(false); }
+      refreshPos();
     });
     const timer = setInterval(load, 60000);
     return () => {
       clearInterval(timer);
       window.clearTimeout(idleTimer);
       window.removeEventListener('mousemove', wake);
+      window.removeEventListener('focus', refreshPos);
     };
   }, []);
 
@@ -116,13 +153,16 @@ export default function Widget() {
     const timer = window.setTimeout(() => {
       try {
         const api = window.createCat!(petHostRef.current!, {
-          coat: 'orange',
-          sleepMinutes: 10,
-          idleActions: true,
+          coat: settings?.catCoat || 'siamese',
+          sleepMinutes: settings?.catSleepMinutes ?? 10,
+          idleActions: settings?.catIdleActions !== false,
           onError: () => setCatFailed(true),
         });
-        if (api) catApiRef.current = api;
-        else setCatFailed(true);
+        if (api) {
+          catApiRef.current = api;
+          // 通知下方的设置同步 effect：catApi 是异步创建的，避免首次加载时错过配色/体型
+          setCatReady(n => n + 1);
+        } else setCatFailed(true);
       } catch { setCatFailed(true); }
     }, 0);
     return () => {
@@ -133,18 +173,113 @@ export default function Widget() {
   }, [settings?.petStyle]);
 
   const isOpen = widgetMode === 'card' || petExpanded;
+
+  useEffect(() => { setIsShowCard(isOpen); }, [isOpen]);
+
+  // 收拢时先让卡片 CSS 淡出，等主进程 260ms 后把窗口缩回猫尺寸，再切换根节点尺寸
+  useEffect(() => {
+    if (isOpen) { setRenderCollapsed(false); return; }
+    const timer = window.setTimeout(() => setRenderCollapsed(true), 270);
+    return () => window.clearTimeout(timer);
+  }, [isOpen]);
+
   const showCat = widgetMode === 'pet' && (settings?.petStyle || 'cat') === 'cat' && !catFailed;
+  const petSize = Math.max(64, Math.min(200, settings?.petSize || 132));
+  // 主进程按窗口实际尺寸给出反向偏移，确保展开/收拢时猫的屏幕坐标不变
+  const catShiftX = isShowCard ? catOffset.x : 0;
+  const catShiftY = isShowCard ? catOffset.y : 0;
+
+  useEffect(() => {
+    if (!catApiRef.current || !settings) return;
+    const cat = catApiRef.current;
+    const coatId = settings.catCoat || 'siamese';
+    cat.setOptions({
+      coat: coatId,
+      sleepMinutes: settings.catSleepMinutes ?? 10,
+      idleActions: settings.catIdleActions !== false && !isShowCard,
+      showKeyboard: settings.catShowKeyboard !== false,
+      showMouse: settings.catShowMouse !== false,
+      followKeys: !!settings.catFollowKeys,
+      leftMouse: !!settings.catLeftHanded,
+      paused: isOpen,
+      showKeyLabels: settings.catKeyLabels !== false,
+    });
+    cat.setLayout(settings.catLayout || '65');
+    cat.setShape(CAT_SHAPE_PARAMS[settings.catShape || 'default'] || {});
+    const colors: Record<string, string> = {};
+    if (settings.catFurColor) { colors.fur = settings.catFurColor; colors.ear = settings.catFurColor; }
+    if (settings.catPatchColor) { colors.patch = settings.catPatchColor; colors.stripe = settings.catPatchColor; }
+    if (settings.catEyeColor) { colors.eye = settings.catEyeColor; colors.eye2 = settings.catEyeColor; }
+    if (Object.keys(colors).length) cat.setCustomCoat({ ...cat.getCoat(coatId), ...colors });
+  }, [catReady, isOpen, isShowCard, settings?.catCoat, settings?.catLayout, settings?.catShape, settings?.catFurColor,
+    settings?.catPatchColor, settings?.catEyeColor, settings?.catSleepMinutes, settings?.catIdleActions,
+    settings?.catShowKeyboard, settings?.catShowMouse, settings?.catFollowKeys, settings?.catKeyLabels, settings?.catLeftHanded]);
+
+  useEffect(() => {
+    if (!showCat || !settings?.catFollowKeys) return;
+    const local = localKeysRef.current;
+    const global = globalKeysRef.current;
+    const down = (e: KeyboardEvent) => { local.add(e.code); syncCatInput(); };
+    const up = (e: KeyboardEvent) => { local.delete(e.code); syncCatInput(); };
+    // 窗口失焦只清理本窗口按键，全局钩子仍在持续上报
+    const clearLocal = () => { local.clear(); syncCatInput(); };
+    const offGlobal = api().onGlobalKey?.((evt) => {
+      if (evt.type === 'keydown') global.add(evt.code); else global.delete(evt.code);
+      syncCatInput();
+    });
+    window.addEventListener('keydown', down);
+    window.addEventListener('keyup', up);
+    window.addEventListener('blur', clearLocal);
+    return () => {
+      window.removeEventListener('keydown', down);
+      window.removeEventListener('keyup', up);
+      window.removeEventListener('blur', clearLocal);
+      offGlobal?.();
+      local.clear(); global.clear(); syncCatInput();
+    };
+  }, [showCat, settings?.catFollowKeys]);
+
+  useEffect(() => {
+    if (!showCat || settings?.catGlobalMouse === false) return;
+    const offGlobal = api().onGlobalMouse?.((evt) => {
+      const cat = catApiRef.current;
+      // 拖动窗口时忽略全局鼠标输入，减少 WebGL/IPC 抢占
+      if (!cat || petDragRef.current) return;
+      if (evt.type === 'mousemove') {
+        cat.mouseMoved();
+        if (evt.ndcX !== undefined && evt.ndcY !== undefined) cat.setPointerNdc(evt.ndcX, evt.ndcY);
+      } else if (evt.type === 'mousedown' || evt.type === 'mouseup') {
+        const button = evt.button || 'Left';
+        if (evt.type === 'mousedown') mouseButtonsRef.current.add(button);
+        else mouseButtonsRef.current.delete(button);
+        syncCatInput();
+        if (evt.type === 'mousedown') cat.mouseMoved();
+      } else if (evt.type === 'wheel') {
+        cat.mouseWheel(evt.direction || 1);
+      }
+    });
+    return () => {
+      offGlobal?.();
+      mouseButtonsRef.current.clear();
+      syncCatInput();
+    };
+  }, [showCat, settings?.catGlobalMouse]);
+
   const now = new Date();
+  const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const dateStr = `${now.getMonth() + 1}月${now.getDate()}日 ${['周日','周一','周二','周三','周四','周五','周六'][now.getDay()]}`;
   const weekNum = weekInfo?.week?.week ?? '—';
   const themeLabel = BACKGROUND_STYLES.find(t => t.value === settings?.backgroundStyle)?.label ?? '晨雾蓝';
 
-  const pinned = todos.filter(t => t.pinned);
-  const visible = (pinned.length ? pinned : todos)
-    .filter(t => !t.done && t.dueDate)
+  const activeTodos = todos.filter(t => !t.done && t.dueDate)
     .slice()
-    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.dueDate.localeCompare(b.dueDate))
-    .slice(0, 8);
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.dueDate.localeCompare(b.dueDate));
+  const todayTodos = activeTodos.filter(t => t.dueDate === todayStr);
+  const upcomingTodos = activeTodos.filter(t => t.dueDate > todayStr);
+  const visiblePool = todayTodos.length ? todayTodos : (upcomingTodos.length ? upcomingTodos : activeTodos);
+  const poolPinned = visiblePool.filter(t => t.pinned);
+  const visible = (poolPinned.length ? poolPinned : visiblePool).slice(0, 8);
+  const visibleLabel = todayTodos.length ? '今日待办' : upcomingTodos.length ? '接下来的待办' : '待办事项';
   const urgentCount = visible.filter(t => statusOf(t) !== 'normal').length;
 
   const widgetStyle = {
@@ -213,12 +348,95 @@ export default function Widget() {
     setTimeout(() => setScanNotice(''), 1800);
   };
 
+  // 所有坐标写入都集中在 rAF 渲染循环里，mousemove 只更新待提交目标
+  const flushDragPosition = () => {
+    dragFrameRef.current = null;
+    const next = pendingDragPosRef.current;
+    if (!next) return;
+    pendingDragPosRef.current = null;
+    api().setWidgetPosition(next.x, next.y);
+    if (commitDragEndRef.current) {
+      commitDragEndRef.current = false;
+      api().widgetDragEnd();
+      api().getWidgetPosition().then(p => { widgetPosRef.current = p; }).catch(() => {});
+    }
+  };
+
+  const startPetDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    // screenX/screenY 是同步的窗口左上角，避免缓存位置过期导致跳变
+    const pos = { x: window.screenX, y: window.screenY };
+    widgetPosRef.current = pos;
+    petDragRef.current = {
+      offsetX: e.clientX - pos.x,
+      offsetY: e.clientY - pos.y,
+      winX: pos.x, winY: pos.y,
+      startX: e.clientX, startY: e.clientY,
+      moved: false,
+    };
+    // 按下时不改猫的状态：只有超过阈值进入拖拽才暂停，避免双击前闪一帧
+  };
+
+  const movePetDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    const drag = petDragRef.current;
+    if (!drag) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    // 3px 阈值：小于阈值视为点击，不进入拖拽
+    if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      // 真正进入拖拽后才暂停 WebGL 与闲置动作
+      catApiRef.current?.setOptions({ paused: true, idleActions: false });
+    }
+    // 拖 dynamic 阶段猫不动：只记录目标，真正写在 rAF/松手时提交
+    pendingDragPosRef.current = {
+      x: Math.round(e.clientX - drag.offsetX),
+      y: Math.round(e.clientY - drag.offsetY),
+    };
+  };
+
+  const endPetDrag = (e: ReactPointerEvent<HTMLButtonElement>) => {
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) e.currentTarget.releasePointerCapture(e.pointerId);
+    const drag = petDragRef.current;
+    petDragRef.current = null;
+    if (!drag?.moved) {
+      // 3px 内视为点击：不移动、不改猫状态，让 dblclick 正常触发
+      catApiRef.current?.tap(e.clientX < window.innerWidth / 2 ? 'Left' : 'Right');
+      return;
+    }
+    lastDragEndRef.current = performance.now();
+    catApiRef.current?.setOptions({ paused: isShowCard, idleActions: settings?.catIdleActions !== false && !isShowCard });
+    commitDragEndRef.current = true;
+    // 松手后由 rAF 统一把猫移到最终位置
+    if (dragFrameRef.current === null) dragFrameRef.current = requestAnimationFrame(flushDragPosition);
+  };
+
   return (
     <div ref={rootRef}
-      className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}>
-      <button className={`pet ${showCat ? 'pet-cat' : ''}`} aria-label="展开待办小窗" title="悬停展开待办小窗"
-        onMouseMove={() => catApiRef.current?.mouseMoved()}
-        onMouseUp={() => api().widgetDragEnd()}>
+      className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}
+      style={{
+        ...(renderCollapsed && !isOpen ? { width: petSize, height: petSize } : {}),
+        ['--cat-shift-x' as string]: `${catShiftX}px`,
+        ['--cat-shift-y' as string]: `${catShiftY}px`,
+      } as React.CSSProperties}>
+      <button className={`pet ${showCat ? 'pet-cat' : ''}`} aria-label="展开待办小窗" title="按住拖动 · 双击展开待办小窗"
+        style={{ width: petSize, height: petSize }}
+        onPointerDown={startPetDrag}
+        onPointerMove={movePetDrag}
+        onPointerUp={endPetDrag}
+        onPointerCancel={endPetDrag}
+        onDoubleClick={(e) => {
+          e.preventDefault();
+          // 拖拽中/刚拖拽完不弹卡片；双击只切换卡片状态，不改猫坐标
+          if (petDragRef.current || dragFrameRef.current !== null) return;
+          const now = performance.now();
+          if (now - lastDragEndRef.current < 250) return;
+          if (now - lastExpandRequestRef.current < 400) return;
+          lastExpandRequestRef.current = now;
+          api().setWidgetExpanded(!isShowCard);
+        }}>
         {showCat ? <div ref={petHostRef} className="pet-cat-host" /> : <CalendarIcon size={16} />}
         <span className="pet-week">{weekNum}</span>
         {urgentCount > 0 && <span className="pet-badge">{urgentCount}</span>}
@@ -226,9 +444,9 @@ export default function Widget() {
       <div className="widget" style={widgetStyle}>
       <div className="widget-header">
         <div className="widget-top" onMouseUp={() => api().widgetDragEnd()}>
-          <div className="widget-week"><CalendarIcon size={15} />第 {weekNum} 周</div>
+          <div className="widget-week" title="双击打开主界面" onDoubleClick={() => api().openPanel('todos')}><CalendarIcon size={15} />第 {weekNum} 周</div>
           <div className="widget-top-right">
-            <span className="widget-date">{dateStr}</span>
+            <span className="widget-date" title="双击打开主界面" onDoubleClick={() => api().openPanel('todos')}>{dateStr}</span>
             <button className="icon-btn theme-toggle" aria-label="切换主题" title={`切换主题（当前：${themeLabel}）`}
               onClick={() => setShowThemes(v => !v)}><PaletteIcon size={14} /></button>
           </div>
@@ -243,7 +461,7 @@ export default function Widget() {
           })}
         </div>
         <div className="widget-sub">
-          <span className="widget-sub-title"><LayersIcon size={12} />{pinned.length ? '已固定卡片' : '待办事项'} · {visible.length} 项</span>
+          <span className="widget-sub-title"><LayersIcon size={12} />{visibleLabel} · {visible.length} 项</span>
           {urgentCount > 0 && <span className="widget-urgent">紧急 {urgentCount}</span>}
         </div>
 
@@ -355,7 +573,7 @@ export default function Widget() {
         {widgetMode === 'pet' && <span><GripIcon size={12} />拖动移动</span>}
         <span className="widget-credit" role="button" aria-label="查看 GitHub 仓库"
           title="GitHub · Wmc576/DoList" onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}>
-          <GithubIcon size={12} /><span>leo</span>
+          <GithubIcon size={12} /><span>Leo&Skabq</span>
         </span>
         <span className="gear" role="button" aria-label="设置" onClick={() => api().openPanel('settings')}><SettingsIcon size={13} /></span>
       </div>

@@ -30,3 +30,15 @@
     Goto hklm_loop
   hklm_done:
 !macroend
+
+!macro customInstall
+  ; 删除旧名称/旧图标缓存对应的快捷方式，强制使用新的橙色图标文件
+  Delete "$DESKTOP\校园待办提醒.lnk"
+  Delete "$DESKTOP\待办提醒.lnk"
+  CreateShortcut "$DESKTOP\待办提醒.lnk" "$INSTDIR\校园待办提醒.exe" "" "$INSTDIR\resources\assets\icon.ico" 0
+!macroend
+
+!macro customUnInstall
+  Delete "$DESKTOP\校园待办提醒.lnk"
+  Delete "$DESKTOP\待办提醒.lnk"
+!macroend

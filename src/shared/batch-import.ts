@@ -1,5 +1,6 @@
 import type { Category, Priority } from './types';
 import { resolveDate } from './date';
+import { normalizeInputText } from './text-normalize';
 
 export interface BatchTodo {
   title: string;
@@ -10,12 +11,31 @@ export interface BatchTodo {
 
 const CATEGORIES: Category[] = ['教务', '教学', '学生', '个人', '其他'];
 
+/** 支持引号包裹与转义逗号的 CSV/Tab 切列 */
+function splitCells(line: string): string[] {
+  if (line.includes('\t')) return line.split('\t').map(c => c.trim()).filter(Boolean);
+  const cells: string[] = [];
+  let current = '';
+  let quoted = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (quoted && line[i + 1] === '"') { current += '"'; i++; }
+      else quoted = !quoted;
+    } else if ((ch === ',' || ch === '，') && !quoted) {
+      cells.push(current.trim()); current = '';
+    } else current += ch;
+  }
+  cells.push(current.trim());
+  return cells.filter(Boolean);
+}
+
 /** 解析从 Excel/钉钉粘贴的表格文本（Tab/逗号分隔）或 CSV 文件 */
 export function parseBatchText(input: string): BatchTodo[] {
-  const lines = input.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  const lines = normalizeInputText(input).split(/\n/).map(l => l.trim()).filter(Boolean);
   const out: BatchTodo[] = [];
   for (const line of lines) {
-    const cells = line.split(/\t|,|，/).map(c => c.trim().replace(/^"|"$/g, '')).filter(c => c !== '');
+    const cells = splitCells(line);
     if (cells.length === 0) continue;
     const joined = cells.join(' ');
     const allDates = cells.map(c => resolveDate(c)).filter(Boolean);

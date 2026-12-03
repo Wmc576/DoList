@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { CATEGORIES, type Category, type ExtractedTodo, type Priority } from '../../shared/types';
 import { parseBatchText, type BatchTodo } from '../../shared/batch-import';
-import { ClipboardIcon, FileIcon, MonitorIcon, ScanIcon } from './Icons';
+import { FileIcon, MonitorIcon, ScanIcon } from './Icons';
 import { useI18n } from '../hooks/useI18n';
 
 interface Props { onReload(): void; onDone(): void; }
@@ -57,31 +57,8 @@ export default function SmartInputView({ onReload, onDone }: Props) {
     try { await api().invokeWechatScreenshot(); } catch (e: any) { setMsg(e.message || '截图失败'); }
   };
 
-  const pasteImage = async () => {
-    try {
-      const items = await navigator.clipboard.read();
-      for (const item of items) {
-        if (item.types.some(t => t.startsWith('image/'))) {
-          const blob = await item.getType(item.types.find(t => t.startsWith('image/'))!);
-          const reader = new FileReader();
-          reader.onload = async () => {
-            const url = reader.result as string;
-            setImage(url); setImageFrom('剪贴板'); setStatus('loading'); setMsg('正在本地识别文字…');
-            const recognized = await recognizeWithTimeout(url);
-            setStatus('idle');
-            if (recognized) { setText(recognized); setMsg('已自动识别文字，可直接编辑后提取事项'); }
-            else setMsg('已读取剪贴板图片，可手动输入内容');
-          };
-          reader.readAsDataURL(blob);
-          return;
-        }
-      }
-      setMsg('剪贴板中没有图片');
-    } catch { setMsg('无法读取剪贴板，请使用截图按钮'); }
-  };
-
   const extract = async () => {
-    if (!text.trim() && !image) { setMsg('请先截图或粘贴文字'); return; }
+    if (!text.trim() && !image) { setMsg('请先输入文字或截图识别内容'); return; }
     setStatus('loading'); setMsg('');
     try {
       const items = await api().extractTodos(text, image);
@@ -136,14 +113,13 @@ export default function SmartInputView({ onReload, onDone }: Props) {
         <h3>① 放入通知内容</h3>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={wechatShot}><MonitorIcon size={14} />截图</button>
-          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={pasteImage}><ClipboardIcon size={14} />读取剪贴板</button>
           <input ref={fileRef} type="file" accept="image/*" style={{ display: 'none' }}
             onChange={e => e.target.files?.[0] && onFile(e.target.files[0])} />
           <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={() => fileRef.current?.click()}><FileIcon size={14} />选择图片</button>
           {image && <span className="muted" style={{ alignSelf: 'center' }}>已选择：{imageFrom}</span>}
         </div>
         <div className="form-group">
-          <label>或直接粘贴通知文字（支持 Ctrl+V）</label>
+          <label>或直接输入通知文字（支持 Ctrl+V）</label>
           <textarea value={text} onChange={e => setText(e.target.value)} placeholder={'例如：请各位老师于 11月27日前 提交本月教案，下周一前完成月考成绩录入……'} />
         </div>
         <div style={{ marginTop: 12 }}>
@@ -164,7 +140,6 @@ export default function SmartInputView({ onReload, onDone }: Props) {
       </div>
 
       {status === 'loading' && <div className="card"><div className="skeleton" style={{ width: '70%', marginBottom: 10 }} /><div className="skeleton" style={{ width: '45%' }} /></div>}
-
       {msg && <div className={`notice ${msg.includes('已保存') || msg.includes('已就绪') || msg.includes('已读取') ? 'success' : msg.includes('失败') || msg.includes('尚未') ? 'error' : ''}`}>{msg}</div>}
 
       {status === 'done' && results.length > 0 && (

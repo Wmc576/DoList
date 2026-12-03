@@ -23,6 +23,8 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
   const [selectedDate, setSelectedDate] = useState('');
+  const [mode, setMode] = useState<'week' | 'month'>('week');
+  const [monthOffset, setMonthOffset] = useState(0);
 
   useEffect(() => { api().getWeekInfo().then(setWeekInfo); }, []);
 
@@ -38,7 +40,14 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
     return d;
   });
   const inWeek = (key: string) => key >= week.startDate && key <= week.endDate;
-  const activeDate = selectedDate && inWeek(selectedDate) ? selectedDate : inWeek(dateKey(today)) ? dateKey(today) : week.startDate;
+  const activeDate = selectedDate || (inWeek(dateKey(today)) ? dateKey(today) : week.startDate);
+  const monthStart = new Date(start.getFullYear(), start.getMonth() + monthOffset, 1);
+  const monthKey = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, '0')}`;
+  const monthDays = Array.from({ length: 42 }, (_, i) => {
+    const d = new Date(monthStart.getFullYear(), monthStart.getMonth(), 1 - monthStart.getDay() + i);
+    return d;
+  });
+  const monthTodos = todos.filter(t => t.dueDate.startsWith(monthKey));
   const weekTodos = todos.filter(t => t.dueDate >= week.startDate && t.dueDate <= week.endDate);
   const dayTodos = todos.filter(t => t.dueDate === activeDate);
   const completed = weekTodos.filter(t => t.done).length;
@@ -53,38 +62,72 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
     <>
       <div className="content-header">
         <h2>{t('calendar')}</h2>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button className="tab" style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setOffset(o => o - 1)} disabled={index <= 0}><ChevronLeft size={13} />{t('prevWeek')}</button>
-          <button className="tab" style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setOffset(o => o + 1)} disabled={index >= calendar.weeks.length - 1}>{t('nextWeek')}<ChevronRight size={13} /></button>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+          <button className={`tab soft-hover ${mode === 'week' ? 'active' : ''}`} onClick={() => setMode('week')}>周视图</button>
+          <button className={`tab soft-hover ${mode === 'month' ? 'active' : ''}`} onClick={() => setMode('month')}>月视图</button>
+          {mode === 'week' ? (
+            <>
+              <button className="tab soft-hover" style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setOffset(o => o - 1)} disabled={index <= 0}><ChevronLeft size={13} />{t('prevWeek')}</button>
+              <button className="tab soft-hover" style={{ display: 'flex', alignItems: 'center', gap: 4 }} onClick={() => setOffset(o => o + 1)} disabled={index >= calendar.weeks.length - 1}>{t('nextWeek')}<ChevronRight size={13} /></button>
+            </>
+          ) : (
+            <>
+              <button className="tab soft-hover" onClick={() => setMonthOffset(v => v - 1)}><ChevronLeft size={13} />上月</button>
+              <button className="tab soft-hover" onClick={() => setMonthOffset(v => v + 1)}>下月<ChevronRight size={13} /></button>
+            </>
+          )}
         </div>
       </div>
 
       <div className="card">
-        <div className="cal-head">
-          <h3>第 {week.week} 周 · {t('weekRhythm')}</h3>
-          <p>{week.startDate} — {week.endDate}{week.week === weekInfo.week.week && weekInfo.inSemester ? `　（${t('currentWeek')}）` : ''}</p>
-        </div>
-
-        <div className="rhythm-grid">
-          <div><span className="muted">{t('all')}</span><b>{weekTodos.length}</b></div>
-          <div><span className="muted">{t('done')}</span><b>{completed}</b></div>
-          <div><span className="muted">{t('completionRate')}</span><b>{rate}%</b></div>
-        </div>
-        <div className="rhythm-bar"><span style={{ width: `${rate}%` }} /></div>
-
-        <div className="cal-grid" style={{ marginTop: 14 }}>
-          {['日','一','二','三','四','五','六'].map(d => <div className="cal-weekday" key={d}>周{d}</div>)}
-          {days.map(d => {
-            const key = dateKey(d);
-            const count = todos.filter(t => !t.done && t.dueDate === key).length;
-            return (
-              <button className={`cal-day ${key === dateKey(today) ? 'today' : ''} ${key === activeDate ? 'selected' : ''}`} key={key}
-                onClick={() => setSelectedDate(key)} title={`${key}${count ? ` · ${count} 项待办` : ''}`}>
-                {d.getDate()}{count > 0 && <span className="cal-dot">{count}</span>}
-              </button>
-            );
-          })}
-        </div>
+        {mode === 'week' ? (
+          <>
+            <div className="cal-head">
+              <h3>第 {week.week} 周 · {t('weekRhythm')}</h3>
+              <p>{week.startDate} — {week.endDate}{week.week === weekInfo.week.week && weekInfo.inSemester ? `　（${t('currentWeek')}）` : ''}</p>
+            </div>
+            <div className="rhythm-grid">
+              <div><span className="muted">{t('all')}</span><b>{weekTodos.length}</b></div>
+              <div><span className="muted">{t('done')}</span><b>{completed}</b></div>
+              <div><span className="muted">{t('completionRate')}</span><b>{rate}%</b></div>
+            </div>
+            <div className="rhythm-bar"><span style={{ width: `${rate}%` }} /></div>
+            <div className="cal-grid" style={{ marginTop: 14 }}>
+              {['日','一','二','三','四','五','六'].map(d => <div className="cal-weekday" key={d}>周{d}</div>)}
+              {days.map(d => {
+                const key = dateKey(d);
+                const count = todos.filter(t => !t.done && t.dueDate === key).length;
+                return (
+                  <button className={`cal-day soft-hover ${key === dateKey(today) ? 'today' : ''} ${key === activeDate ? 'selected' : ''}`} key={key}
+                    onClick={() => setSelectedDate(key)} title={`${key}${count ? ` · ${count} 项待办` : ''}`}>
+                    {d.getDate()}{count > 0 && <span className="cal-dot">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="cal-head">
+              <h3>{monthStart.getFullYear()} 年 {monthStart.getMonth() + 1} 月</h3>
+              <p>{monthKey} · {monthTodos.length} 项待办 · 已完成 {monthTodos.filter(t => t.done).length} 项</p>
+            </div>
+            <div className="cal-grid" style={{ marginTop: 14 }}>
+              {['日','一','二','三','四','五','六'].map(d => <div className="cal-weekday" key={d}>周{d}</div>)}
+              {monthDays.map(d => {
+                const key = dateKey(d);
+                const outside = d.getMonth() !== monthStart.getMonth();
+                const count = todos.filter(t => !t.done && t.dueDate === key).length;
+                return (
+                  <button className={`cal-day soft-hover ${outside ? 'outside' : ''} ${key === dateKey(today) ? 'today' : ''} ${key === activeDate ? 'selected' : ''}`} key={key}
+                    onClick={() => setSelectedDate(key)} title={`${key}${count ? ` · ${count} 项待办` : ''}`}>
+                    {d.getDate()}{count > 0 && <span className="cal-dot">{count}</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
 
         <div className="cal-note">
           <b>{t('dayTodos')}（{activeDate.slice(5)}）：</b>
