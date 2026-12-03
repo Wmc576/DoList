@@ -15,7 +15,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const t = useI18n();
   const [s, setLocal] = useState<Settings>(settings);
   const [msg, setMsg] = useState('');
-  const [open, setOpen] = useState<Record<Group, boolean>>({ ai: false, appearance: true, capture: false, reminder: true, data: false });
+  const [open, setOpen] = useState<Record<Group, boolean>>({ ai: false, appearance: false, capture: false, reminder: false, data: false });
   const imageRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<Settings>(settings);
   const saveTimer = useRef<number | null>(null);
@@ -122,9 +122,8 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">内容密度</div><div className="setting-desc">紧凑适合小屏，标准更易读</div></div><select value={s.density} onChange={e => update({ density: e.target.value as Settings['density'] })}><option value="standard">标准</option><option value="compact">紧凑</option></select></div>
         <div className="setting-row"><div><div className="setting-label">{t('widgetMode')}</div><div className="setting-desc">{t('widgetModeDesc')}</div></div><select value={s.widgetMode || 'pet'} onChange={e => update({ widgetMode: e.target.value as Settings['widgetMode'] })}><option value="pet">{t('petMode')}</option><option value="card">{t('cardMode')}</option></select></div>
         {(s.widgetMode || 'pet') === 'pet' && <>
-          <div className="setting-row"><div><div className="setting-label">{t('petStyle')}</div><div className="setting-desc">{t('petStyleDesc')}</div></div><select value={s.petStyle || 'cat'} onChange={e => update({ petStyle: e.target.value as Settings['petStyle'] })}><option value="cat">{t('catPet')}</option><option value="glass">{t('glassPet')}</option></select></div>
-          <div className="setting-row"><div><div className="setting-label">{t('petSize')}</div><div className="setting-desc">{t('petSizeDesc')}</div></div><input type="range" className="range" min="64" max="200" step="2" value={s.petSize || 132} onChange={e => update({ petSize: Number(e.target.value) })} style={{ width: 180 }} /><span className="muted" style={{ fontSize: 11, minWidth: 42 }}>{s.petSize || 132}px</span></div>
-          {(s.petStyle || 'cat') === 'cat' && <>
+          <div className="setting-row"><div><div className="setting-label">{t('petSize')}</div><div className="setting-desc">{t('petSizeDesc')}</div></div><input type="range" className="range" min="64" max="360" step="2" value={s.petSize || 132} onChange={e => update({ petSize: Number(e.target.value) })} style={{ width: 180 }} /><span className="muted" style={{ fontSize: 11, minWidth: 42 }}>{s.petSize || 132}px</span></div>
+          <>
             <div className="setting-row"><div><div className="setting-label">{t('catCoat')}</div><div className="setting-desc">7paws 内置 13 种花色；暹罗猫更接近示例效果</div></div><select value={s.catCoat || 'siamese'} onChange={e => update({ catCoat: e.target.value })}>{CAT_COATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
             <div className="setting-row"><div><div className="setting-label">键盘类型</div><div className="setting-desc">桌宠面前的键盘配列，鼠标会跟随左右手设置</div></div><select value={s.catLayout || '65'} onChange={e => update({ catLayout: e.target.value as Settings['catLayout'] })}>{CAT_LAYOUTS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}</select></div>
             <div className="setting-row"><div><div className="setting-label">猫咪体型</div><div className="setting-desc">切换头身比例、耳朵和尾巴大小</div></div><select value={s.catShape || 'default'} onChange={e => update({ catShape: e.target.value as Settings['catShape'] })}>{CAT_SHAPES.map(x => <option key={x.value} value={x.value}>{x.label}</option>)}</select></div>
@@ -143,7 +142,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
             <div className="setting-row"><div><div className="setting-label">按键字符提示</div><div className="setting-desc">敲键时在对应键帽上浮出字符；关闭后只敲击不显示</div></div><div className={`toggle ${s.catKeyLabels !== false ? 'on' : ''}`} onClick={() => update({ catKeyLabels: s.catKeyLabels === false })} /></div>
             <div className="setting-row"><div><div className="setting-label">{t('catLeftHanded')}</div><div className="setting-desc">切换左右手敲击方向</div></div><div className={`toggle ${s.catLeftHanded ? 'on' : ''}`} onClick={() => update({ catLeftHanded: !s.catLeftHanded })} /></div>
             <div className="setting-row"><div><div className="setting-label">桌宠内核</div><div className="setting-desc">7paws · MIT · 版权所有 © 2026 7wdn</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/7wdn/7paws')}><GithubIcon size={13} />查看开源项目</button></div>
-          </>}
+          </>
         </>}
         <div className="setting-row"><div><div className="setting-label">小窗宽度</div><div className="setting-desc">宽屏可显示更长的标题与备注</div></div><select value={s.widgetSize} onChange={e => update({ widgetSize: e.target.value as Settings['widgetSize'] })}><option value="standard">标准 272px</option><option value="wide">宽屏 340px</option></select></div>
         <div className="setting-row"><div><div className="setting-label">界面语言</div><div className="setting-desc">基础界面语言（词条逐步覆盖）</div></div><select value={s.locale} onChange={e => update({ locale: e.target.value as Settings['locale'] })}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></div>

@@ -256,10 +256,10 @@ function buildLayout(id, totalUnits, totalRows, specs) {
     mesh.position.set(wx, 0.145, wz); group.add(mesh);
     keyMap.set(spec.code, { code: spec.code, label: spec.label, mesh, base: baseColor, ox: wx - baseCenterX, x: wx, z: wz, down: false, glow: 0 });
   }
-  // 宽配列按原公式会把鼠标推到相机视野外；限制到键盘左缘附近，保证仍然看得见
-  const rawMouseX = baseCenterX - totalUnits / 2 * KB.unit - 0.445;
-  const mouseX = totalUnits > 17 ? Math.max(-2.0, rawMouseX) : rawMouseX;
-  const mouseZ = totalUnits > 17 ? 2.3 : 1.08; // 宽键盘更深，鼠标放到键盘前方避免被键帽遮住
+  // 鼠标始终放在键盘左缘之外，绝不叠在键盘上；宽配列通过相机 FOV 扩大视野来容纳
+  const keyboardLeft = baseCenterX - totalUnits / 2 * KB.unit;
+  const mouseX = keyboardLeft - 0.52;
+  const mouseZ = 1.08;
   const layout = { id, totalUnits, totalRows, group, base, baseCenterX, keys: keyMap, mouseX, mouseZ, mouseAt: V(mouseX, 0, mouseZ) };
   LAYOUTS[id] = layout;
   return layout;
@@ -659,7 +659,7 @@ function resumeFrameLoop() {
 // 宽键盘会把小鼠标挤出视野：按配列宽度适当扩大 FOV，保持鼠标可见
 function fitCamera() {
   const w = Math.max(1, stageEl.clientWidth), h = Math.max(1, stageEl.clientHeight);
-  const boost = activeLayout.totalUnits >= 20 ? 10 : activeLayout.totalUnits >= 17 ? 5 : 0;
+  const boost = activeLayout.totalUnits >= 20 ? 14 : activeLayout.totalUnits >= 17 ? 8 : 0;
   camera.aspect = w / h;
   camera.fov = (w / h < 1 ? 38 : 31) + boost;
   camera.updateProjectionMatrix();

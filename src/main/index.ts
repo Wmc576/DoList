@@ -43,7 +43,7 @@ let pendingReminder: { title: string; body: string } | null = null;
 let lastDeleted: Todo | null = null;
 let reducedMotion = false;
 function petSize(): number {
-  return Math.max(64, Math.min(200, Math.round(getSettings().petSize || 132)));
+  return Math.max(64, Math.min(360, Math.round(getSettings().petSize || 132)));
 }
 let widgetExpanded = false;
 let widgetContentHeight = 420;
@@ -425,7 +425,7 @@ function monitorWidgetHover() {
   if (Date.now() < autoMoveSuppressedUntil) return;
   if (!widgetWindow || widgetWindow.isDestroyed() || widgetMode() === 'card' || widgetTweening || widgetUserDragging) return;
   // 3D 小猫要能直接拖动：悬停不再自动展开卡片，改为双击小猫展开
-  if ((getSettings().petStyle || 'cat') === 'cat' && !widgetExpanded) return;
+  if (!widgetExpanded) return;
   const b = widgetWindow.getBounds();
   const key = `${b.x},${b.y},${b.width},${b.height}`;
   if (key !== lastWidgetBoundsKey) {
@@ -465,8 +465,8 @@ function applyWidgetMode() {
 function syncGlobalInput() {
   const s = getSettings();
   const wantsKeys = !!s.catFollowKeys && s.catGlobalKeys !== false;
-  const wantsMouse = s.catGlobalMouse !== false && (s.petStyle || 'cat') === 'cat';
-  const wanted = (wantsKeys || wantsMouse) && (s.petStyle || 'cat') === 'cat';
+  const wantsMouse = s.catGlobalMouse !== false;
+  const wanted = wantsKeys || wantsMouse;
   if (!wanted) { stopGlobalInput(); return; }
   startGlobalInput((event) => {
     if (!widgetWindow || widgetWindow.isDestroyed()) return;

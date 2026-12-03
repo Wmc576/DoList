@@ -142,7 +142,7 @@ export default function Widget() {
   }, [settings?.backgroundStyle, settings?.density, settings?.widgetSize]);
 
   useEffect(() => {
-    const useCat = (settings?.petStyle || 'cat') === 'cat';
+    const useCat = true; // 悬浮球样式已移除，统一使用 7paws 3D 小猫
     if (!useCat) {
       catApiRef.current?.destroy();
       catApiRef.current = null;
@@ -170,7 +170,7 @@ export default function Widget() {
       catApiRef.current?.destroy();
       catApiRef.current = null;
     };
-  }, [settings?.petStyle]);
+  }, []);
 
   const isOpen = widgetMode === 'card' || petExpanded;
 
@@ -183,8 +183,8 @@ export default function Widget() {
     return () => window.clearTimeout(timer);
   }, [isOpen]);
 
-  const showCat = widgetMode === 'pet' && (settings?.petStyle || 'cat') === 'cat' && !catFailed;
-  const petSize = Math.max(64, Math.min(200, settings?.petSize || 132));
+  const showCat = widgetMode === 'pet' && !catFailed;
+  const petSize = Math.max(64, Math.min(360, settings?.petSize || 132));
   // 主进程按窗口实际尺寸给出反向偏移，确保展开/收拢时猫的屏幕坐标不变
   const catShiftX = isShowCard ? catOffset.x : 0;
   const catShiftY = isShowCard ? catOffset.y : 0;
@@ -284,6 +284,7 @@ export default function Widget() {
 
   const widgetStyle = {
     '--bg-alpha': settings?.opacity ?? 0.86,
+    '--pet-opacity': settings?.opacity ?? 0.86,
     '--overlay': settings?.backgroundStyle === 'night' ? 'rgba(18,24,36,.72)' : 'rgba(255,255,255,.80)',
     ...(settings?.backgroundStyle === 'custom' && settings.backgroundImage
       ? { backgroundImage: `linear-gradient(var(--overlay), var(--overlay)), url(${settings.backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }
@@ -418,6 +419,8 @@ export default function Widget() {
       className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}
       style={{
         ...(renderCollapsed && !isOpen ? { width: petSize, height: petSize } : {}),
+        ['--bg-alpha' as string]: settings?.opacity ?? 0.86,
+        ['--pet-opacity' as string]: settings?.opacity ?? 0.86,
         ['--cat-shift-x' as string]: `${catShiftX}px`,
         ['--cat-shift-y' as string]: `${catShiftY}px`,
       } as React.CSSProperties}>
