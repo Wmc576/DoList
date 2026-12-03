@@ -616,7 +616,8 @@ const nudgeMouse = (dx, dy) => {
   S.wigX = clamp(S.wigX + dx, -0.16, 0.16);
   S.wigZ = clamp(S.wigZ - dy, -0.12, 0.12);
 };
-on('pointermove', e => { const r = stageEl.getBoundingClientRect(); S.pointer = { x: (e.clientX - r.left) / r.width * 2 - 1, y: (e.clientY - r.top) / r.height * 2 - 1 };
+let pointerTarget = null;
+on('pointermove', e => { const r = stageEl.getBoundingClientRect(); pointerTarget = null; S.pointer = { x: (e.clientX - r.left) / r.width * 2 - 1, y: (e.clientY - r.top) / r.height * 2 - 1 };
   if (e.pointerType === 'touch') return;
   if (lastPointer) { const dx = e.clientX - lastPointer.x, dy = e.clientY - lastPointer.y; if (Math.abs(dx) + Math.abs(dy) > 2) { const t = performance.now(); wake(t); S.lastMouse = t; nudgeMouse(dx * 0.004, dy * 0.004); } }
   lastPointer = { x: e.clientX, y: e.clientY }; });
@@ -668,6 +669,12 @@ function frame() {
   const t = performance.now(), realDt = Math.min(1, (t - S.last) / 1000), dt = Math.min(0.05, realDt); S.last = t;
   if (!manualRender && lastDirectFrame > 0 && refreshSamples < 6) { const gap = t - lastDirectFrame; if (gap >= 3.2 && gap <= 25) { refreshMs = refreshSamples === 0 ? gap : Math.min(refreshMs, gap); refreshSamples += 1; } }
   const ease = k => 1 - Math.exp(-dt * k);
+  // 全局鼠标坐标在渲染循环里阻尼逼近，视线跟随更顺滑且不抢帧
+  if (pointerTarget) {
+    const cur = S.pointer || { x: 0, y: 0 };
+    const k = 1 - Math.exp(-realDt * 9);
+    S.pointer = { x: cur.x + (pointerTarget.x - cur.x) * k, y: cur.y + (pointerTarget.y - cur.y) * k };
+  }
   runDemo(t);
   if (!S.sleepAt && !demo && t - S.lastInput > SLEEP_AFTER) S.sleepAt = t;
   if (VIEW.get('pose')) { S.act = VIEW.get('pose'); S.actUntil = t + (+VIEW.get('left') || 900); }   // preview switch: hold one idle action at a chosen moment
@@ -917,7 +924,12 @@ return {
     ];
   },
   setPointerNdc(x, y) {
+    pointerTarget = null;
     S.pointer = { x, y };
+  },
+  setPointerTarget(x, y) {
+    pointerTarget = { x, y };
+    if (!S.pointer) S.pointer = { x, y };
   },
   setLayout(id) {
     applyLayout(id);

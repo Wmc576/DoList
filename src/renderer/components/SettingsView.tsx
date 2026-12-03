@@ -81,7 +81,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
 
   const section = (g: Group, icon: React.ReactNode, title: string, content: React.ReactNode) => (
     <div className="card settings-group">
-      <button className="settings-group-head" aria-expanded={open[g]} onClick={() => toggleGroup(g)}>
+      <button className="settings-group-head soft-hover" aria-expanded={open[g]} onClick={() => toggleGroup(g)}>
         <span>{icon}{title}</span><span className={`chevron ${open[g] ? 'open' : ''}`}>▾</span>
       </button>
       {open[g] && <div className="settings-group-body">{content}</div>}

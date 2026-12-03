@@ -27,6 +27,7 @@ interface CatApi {
   hitRegions(): [number, number, number, number][];
   setInput(keys: Set<string>, buttons: Set<string>): void;
   setPointerNdc(x: number, y: number): void;
+  setPointerTarget?(x: number, y: number): void;
   mouseWheel(direction: number): void;
   tap(side: 'Left' | 'Right'): void;
   mouseMoved(): void;
@@ -70,6 +71,7 @@ export default function Widget() {
   const [catReady, setCatReady] = useState(0);
   const [renderCollapsed, setRenderCollapsed] = useState(true);
   const [isShowCard, setIsShowCard] = useState(false);
+  const [isCollapsing, setIsCollapsing] = useState(false);
   const [catOffset, setCatOffset] = useState({ x: 0, y: 0 });
   const dragId = useRef<string | null>(null);
   const petHostRef = useRef<HTMLDivElement>(null);
@@ -80,6 +82,7 @@ export default function Widget() {
   const localKeysRef = useRef<Set<string>>(new Set());
   const globalKeysRef = useRef<Set<string>>(new Set());
   const mouseButtonsRef = useRef<Set<string>>(new Set());
+  const lastCatWakeRef = useRef(0);
   const dragFrameRef = useRef<number | null>(null);
   const pendingDragPosRef = useRef<{ x: number; y: number } | null>(null);
   const widgetPosRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -121,15 +124,26 @@ export default function Widget() {
     window.addEventListener('focus', refreshPos);
     load();
     api().onSettingsChanged((s) => { setSettings(s); setWidgetMode(s.widgetMode || 'pet'); refreshPos(); });
+    let collapseTimer = 0;
     api().onWidgetExpanded((state) => {
       setPetExpanded(state.expanded);
       setCatOffset({ x: state.offsetX, y: state.offsetY });
-      if (!state.expanded) { setScanDockOpen(false); setShowThemes(false); }
+      if (!state.expanded) {
+        setScanDockOpen(false); setShowThemes(false);
+        // 卡片淡出与窗口缩回期间保持小猫完全隐藏，避免退回瞬间闪一帧
+        setIsCollapsing(true);
+        window.clearTimeout(collapseTimer);
+        collapseTimer = window.setTimeout(() => setIsCollapsing(false), 300);
+      } else {
+        window.clearTimeout(collapseTimer);
+        setIsCollapsing(false);
+      }
       refreshPos();
     });
     const timer = setInterval(load, 60000);
     return () => {
       clearInterval(timer);
+      window.clearTimeout(collapseTimer);
       window.clearTimeout(idleTimer);
       window.removeEventListener('mousemove', wake);
       window.removeEventListener('focus', refreshPos);
@@ -201,7 +215,7 @@ export default function Widget() {
       showMouse: settings.catShowMouse !== false,
       followKeys: !!settings.catFollowKeys,
       leftMouse: !!settings.catLeftHanded,
-      paused: isOpen,
+      paused: isOpen || isCollapsing,
       showKeyLabels: settings.catKeyLabels !== false,
     });
     cat.setLayout(settings.catLayout || '65');
@@ -211,7 +225,7 @@ export default function Widget() {
     if (settings.catPatchColor) { colors.patch = settings.catPatchColor; colors.stripe = settings.catPatchColor; }
     if (settings.catEyeColor) { colors.eye = settings.catEyeColor; colors.eye2 = settings.catEyeColor; }
     if (Object.keys(colors).length) cat.setCustomCoat({ ...cat.getCoat(coatId), ...colors });
-  }, [catReady, isOpen, isShowCard, settings?.catCoat, settings?.catLayout, settings?.catShape, settings?.catFurColor,
+  }, [catReady, isOpen, isShowCard, isCollapsing, settings?.catCoat, settings?.catLayout, settings?.catShape, settings?.catFurColor,
     settings?.catPatchColor, settings?.catEyeColor, settings?.catSleepMinutes, settings?.catIdleActions,
     settings?.catShowKeyboard, settings?.catShowMouse, settings?.catFollowKeys, settings?.catKeyLabels, settings?.catLeftHanded]);
 
@@ -246,8 +260,13 @@ export default function Widget() {
       // 拖动窗口时忽略全局鼠标输入，减少 WebGL/IPC 抢占
       if (!cat || petDragRef.current) return;
       if (evt.type === 'mousemove') {
-        cat.mouseMoved();
-        if (evt.ndcX !== undefined && evt.ndcY !== undefined) cat.setPointerNdc(evt.ndcX, evt.ndcY);
+        // 高频 mousemove 只更新目标；唤醒与转头交给渲染循环阻尼处理
+        const now = performance.now();
+        if (now - lastCatWakeRef.current > 120) { cat.mouseMoved(); lastCatWakeRef.current = now; }
+        if (evt.ndcX !== undefined && evt.ndcY !== undefined) {
+          if (cat.setPointerTarget) cat.setPointerTarget(evt.ndcX, evt.ndcY);
+          else cat.setPointerNdc(evt.ndcX, evt.ndcY);
+        }
       } else if (evt.type === 'mousedown' || evt.type === 'mouseup') {
         const button = evt.button || 'Left';
         if (evt.type === 'mousedown') mouseButtonsRef.current.add(button);
@@ -416,7 +435,7 @@ export default function Widget() {
 
   return (
     <div ref={rootRef}
-      className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'}`}
+      className={`widget-root ${isOpen ? 'is-expanded' : 'is-collapsed'} ${isCollapsing ? 'is-collapsing' : ''}`}
       style={{
         ...(renderCollapsed && !isOpen ? { width: petSize, height: petSize } : {}),
         ['--bg-alpha' as string]: settings?.opacity ?? 0.86,
