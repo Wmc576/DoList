@@ -529,7 +529,7 @@ function setupIPC() {
       const old = list[i];
       if (todo.done && !old.done && old.recurrence && old.recurrence !== 'none' && old.dueDate) {
         list[i] = { ...old, done: true };
-        list.unshift({ ...old, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(old.dueDate, old.recurrence!, old.skipDates || []), done: false, createdAt: Date.now(), lastNotified: undefined });
+        list.unshift({ ...old, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(old.dueDate, old.recurrence!, old.skipDates || [], { interval: old.recurrenceInterval, weekday: old.recurrenceWeekday }), done: false, createdAt: Date.now(), lastNotified: undefined });
       } else list[i] = todo;
     }
     saveTodos(list); return list;
@@ -540,11 +540,11 @@ function setupIPC() {
     if (idx < 0) return list;
     const t = list[idx];
     if (mode === 'skip') {
-      const next = nextRecurrenceDate(t.dueDate, t.recurrence || 'weekly', [...(t.skipDates || []), t.dueDate]);
+      const next = nextRecurrenceDate(t.dueDate, t.recurrence || 'weekly', [...(t.skipDates || []), t.dueDate], { interval: t.recurrenceInterval, weekday: t.recurrenceWeekday });
       list[idx] = { ...t, dueDate: next, skipDates: [...(t.skipDates || []), t.dueDate], lastNotified: undefined };
     } else if (mode === 'series' && t.recurrence && t.recurrence !== 'none' && t.dueDate) {
       list[idx] = { ...t, done: true };
-      list.unshift({ ...t, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(t.dueDate, t.recurrence, t.skipDates || []), done: false, createdAt: Date.now(), lastNotified: undefined });
+      list.unshift({ ...t, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(t.dueDate, t.recurrence, t.skipDates || [], { interval: t.recurrenceInterval, weekday: t.recurrenceWeekday }), done: false, createdAt: Date.now(), lastNotified: undefined });
     } else if (mode === 'end') {
       list[idx] = { ...t, done: true, recurrence: 'none', recurrenceEnd: undefined };
     } else {
@@ -606,12 +606,12 @@ function setupIPC() {
   ipcMain.handle(IPC.clearNotifications, () => { saveNotifications([]); return true; });
   ipcMain.handle(IPC.markNotificationHandled, (_e, id) => markNotificationHandled(id));
   ipcMain.handle(IPC.exportLogs, async () => {
-    const r = await dialog.showSaveDialog({ defaultPath: '校园待办提醒-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog({ defaultPath: '待办提醒-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.copyFileSync(getLogPath(), r.filePath); return true;
   });
   ipcMain.handle(IPC.exportIcs, async () => {
-    const r = await dialog.showSaveDialog({ defaultPath: `校园待办-${new Date().toISOString().slice(0, 10)}.ics`, filters: [{ name: 'iCalendar', extensions: ['ics'] }] });
+    const r = await dialog.showSaveDialog({ defaultPath: `待办-${new Date().toISOString().slice(0, 10)}.ics`, filters: [{ name: 'iCalendar', extensions: ['ics'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.writeFileSync(r.filePath, buildIcs(), 'utf-8'); return true;
   });
@@ -690,13 +690,13 @@ function setupIPC() {
       const cal = parseCalendarLocally(text);
       return { ...cal, parserVersion: 1, rawText: text.slice(0, 20000), sourcePath: result.filePaths[0] };
     } catch (e: any) {
-      throw new Error(`校历解析失败：${e.message || '未知错误'}`);
+      throw new Error(`计划表解析失败：${e.message || '未知错误'}`);
     }
   });
 
-  ipcMain.handle(IPC.getSchedule, () => getSchedule());
-  ipcMain.handle(IPC.setSchedule, (_e, schedule) => { saveSchedule(schedule); return schedule; });
-  ipcMain.handle(IPC.importScheduleFile, async () => {
+  ipcMain.handle(IPC.getSchedule, (_e, type?: 'course' | 'shift') => getSchedule(type));
+  ipcMain.handle(IPC.setSchedule, (_e, schedule, type?: 'course' | 'shift') => { saveSchedule(schedule, type); return schedule; });
+  ipcMain.handle(IPC.importScheduleFile, async (_e, type?: 'course' | 'shift') => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       filters: [
@@ -706,9 +706,10 @@ function setupIPC() {
     if (result.canceled || !result.filePaths[0]) return null;
     try {
       const { text, hint } = await readScheduleSource(result.filePaths[0]);
-      const schedule = parseScheduleText(text, hint);
+      const schedule = parseScheduleText(text, hint || type);
+      schedule.type = type || schedule.type || 'course';
       schedule.sourcePath = result.filePaths[0];
-      saveSchedule(schedule);
+      saveSchedule(schedule, schedule.type);
       return schedule;
     } catch (e: any) {
       throw new Error(`课表/排班表导入失败：${e?.message || '未知错误'}`);
@@ -716,7 +717,7 @@ function setupIPC() {
   });
 
   ipcMain.handle(IPC.exportData, async () => {
-    const result = await dialog.showSaveDialog({ defaultPath: `校园待办备份-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
+    const result = await dialog.showSaveDialog({ defaultPath: `待办备份-${new Date().toISOString().slice(0, 10)}.json`, filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (result.canceled || !result.filePath) return false;
     fs.writeFileSync(result.filePath, JSON.stringify(exportAll(), null, 2), 'utf-8'); return true;
   });

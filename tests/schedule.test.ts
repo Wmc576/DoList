@@ -8,13 +8,13 @@ describe('parseScheduleText', () => {
     const text = [
       '高一(1)班课表',
       '节次\t周一\t周二\t周三\t周四\t周五',
-      '第1节\t语文 三楼301 张老师\t数学\t英语\t物理\t化学',
-      '第2节\t体育@操场\t历史\t语文\t地理\t生物 王老师',
+      '第1节\t语文 三楼301 张联系人\t数学\t英语\t物理\t化学',
+      '第2节\t体育@操场\t历史\t语文\t地理\t生物 王联系人',
     ].join('\n');
     const data = parseScheduleText(text);
     expect(data.type).toBe('course');
     expect(data.entries).toHaveLength(10);
-    expect(data.entries[0]).toMatchObject({ day: 1, period: 1, title: '语文', location: '三楼301', teacher: '张老师' });
+    expect(data.entries[0]).toMatchObject({ day: 1, period: 1, title: '语文', location: '三楼301', teacher: '张联系人' });
     expect(data.entries[5]).toMatchObject({ day: 1, period: 2, title: '体育', location: '操场' });
     expect(data.periods).toEqual(['第1节', '第2节']);
   });
@@ -33,7 +33,7 @@ describe('parseScheduleText', () => {
   });
 
   it('parses inline schedule lines', () => {
-    const data = parseScheduleText('周一 第3节 数学 三楼302 李老师\n周五 第5节 班会');
+    const data = parseScheduleText('周一 第3节 数学 三楼302 李联系人\n周五 第5节 班会');
     expect(data.entries).toHaveLength(2);
     expect(data.entries[0]).toMatchObject({ day: 1, period: 3, title: '数学' });
     expect(data.entries[1]).toMatchObject({ day: 5, period: 5, title: '班会' });
@@ -89,13 +89,13 @@ describe('parseScheduleText', () => {
   });
 
   it('merges OCR word gaps inside a course cell', () => {
-    const text = '节次\t星期一\n第1节\t高等 数学 张老师';
+    const text = '节次\t星期一\n第1节\t高等 数学 张联系人';
     const data = parseScheduleText(text);
-    expect(data.entries[0]).toMatchObject({ day: 1, title: '高等数学', teacher: '张老师' });
+    expect(data.entries[0]).toMatchObject({ day: 1, title: '高等数学', teacher: '张联系人' });
   });
 
   it('splits a period range into consecutive entries', () => {
-    const data = parseScheduleText('周一 第1-2节 数学 李老师');
+    const data = parseScheduleText('周一 第1-2节 数学 李联系人');
     expect(data.entries.map(e => e.period)).toEqual([1, 2]);
     expect(data.entries[1]).toMatchObject({ day: 1, title: '数学' });
   });

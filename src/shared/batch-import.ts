@@ -9,7 +9,7 @@ export interface BatchTodo {
   priority: Priority;
 }
 
-const CATEGORIES: Category[] = ['教务', '教学', '学生', '个人', '其他'];
+const CATEGORIES: Category[] = ['工作', '学习', '成员', '个人', '其他'];
 
 /** 支持引号包裹与转义逗号的 CSV/Tab 切列 */
 function splitCells(line: string): string[] {

@@ -19,13 +19,14 @@ export default function Panel() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
+  const [shiftSchedule, setShiftSchedule] = useState<ScheduleData | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [hoverPill, setHoverPill] = useState({ top: 0, height: 42, visible: false, danger: false });
 
   const reload = async () => {
-    const [t, s, c, sch] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule()]);
-    setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch);
+    const [t, s, c, sch, shift] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule('course'), api().getSchedule('shift')]);
+    setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch); setShiftSchedule(shift);
   };
 
   const moveHoverPill = (e: ReactMouseEvent<HTMLButtonElement>, danger = false) => {
@@ -123,7 +124,7 @@ export default function Panel() {
           {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
           {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} mode="course" />}
-          {view === 'shift' && <ScheduleView schedule={schedule} onReload={reload} mode="shift" />}
+          {view === 'shift' && <ScheduleView schedule={shiftSchedule} onReload={reload} mode="shift" />}
           {view === 'settings' && settings && <SettingsView settings={settings} onReload={reload} onChange={setSettings} />}
           {view === 'notifications' && <NotificationsView />}
         </div>

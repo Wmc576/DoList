@@ -14,7 +14,7 @@ function yearForMonth(m: number, baseYear: number): number {
   return m >= 9 ? baseYear : baseYear + 1;
 }
 
-/** 无需 AI 的校历解析：从 PDF 文本中提取周次、起止日期与备注 */
+/** 无需 AI 的计划表解析：从 PDF 文本中提取周次、起止日期与备注 */
 export function parseCalendarLocally(text: string): CalendarData {
   const yearMatch = text.match(/(20\d{2})\s*学年/);
   const baseYear = yearMatch ? +yearMatch[1] : new Date().getFullYear();
@@ -85,8 +85,8 @@ export function parseCalendarLocally(text: string): CalendarData {
     }
   }
 
-  if (weeks.length === 0) throw new Error('未能从校历中解析出周次');
+  if (weeks.length === 0) throw new Error('未能从计划表中解析出周次');
   const seen = new Set<number>();
   const unique = weeks.filter(w => { if (seen.has(w.week)) return false; seen.add(w.week); return true; }).sort((a, b) => a.week - b.week);
-  return { name: `${baseYear}学年第一学期校历（本地解析）`, weeks: unique };
+  return { name: `${baseYear}学年第一学期计划表（本地解析）`, weeks: unique };
 }

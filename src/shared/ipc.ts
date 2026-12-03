@@ -79,9 +79,9 @@ export interface IpcInvokeMap {
   'get-week-info': { args: []; result: any };
   'set-calendar': { args: [CalendarData]; result: CalendarData };
   'update-calendar-week': { args: [any]; result: CalendarData };
-  'get-schedule': { args: []; result: any };
-  'set-schedule': { args: [any]; result: any };
-  'import-schedule-file': { args: []; result: any };
+  'get-schedule': { args: [('course' | 'shift')?]; result: any };
+  'set-schedule': { args: [any, ('course' | 'shift')?]; result: any };
+  'import-schedule-file': { args: [('course' | 'shift')?]; result: any };
   'get-notifications': { args: []; result: NotificationRecord[] };
   'clear-notifications': { args: []; result: boolean };
   'mark-notification-handled': { args: [string]; result: NotificationRecord[] };

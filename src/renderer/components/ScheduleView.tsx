@@ -43,7 +43,7 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
   const importFile = async () => {
     setMsg(t('scheduleImporting'));
     try {
-      const result = await api().importScheduleFile();
+      const result = await api().importScheduleFile(mode);
       if (!result) { setMsg(''); return; }
       setMsg(`已导入 ${result.entries.length} 条${result.type === 'course' ? '课程' : '班次'}`);
       onReload();
@@ -68,19 +68,19 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
       entries: [...data.entries.filter(e => e.id !== entry.id), entry],
       importedAt: Date.now(),
     };
-    await api().setSchedule(next);
+    await api().setSchedule(next, mode);
     setDraft(null); setMsg(t('settingsSaved')); onReload();
   };
 
   const removeEntry = async (entry: ScheduleEntry) => {
     if (!window.confirm(`删除“${entry.title}”？`)) return;
-    await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) });
+    await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) }, mode);
     setMsg('已删除'); onReload();
   };
 
   const clearAll = async () => {
     if (!window.confirm('确定清空当前课表/排班表吗？')) return;
-    await api().setSchedule({ ...data, entries: [] });
+    await api().setSchedule({ ...data, entries: [] }, mode);
     setMsg('已清空'); onReload();
   };
 
@@ -142,7 +142,7 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
             </div>
             <div className="form-row">
               <div className="form-group"><label>地点</label><input value={draft.location} onChange={e => setDraft({ ...draft, location: e.target.value })} placeholder="三楼301" /></div>
-              <div className="form-group"><label>教师 / 人员</label><input value={draft.teacher} onChange={e => setDraft({ ...draft, teacher: e.target.value })} /></div>
+              <div className="form-group"><label>负责人 / 人员</label><input value={draft.teacher} onChange={e => setDraft({ ...draft, teacher: e.target.value })} /></div>
             </div>
             <div className="form-group"><label>{t('note')}</label><textarea value={draft.note} onChange={e => setDraft({ ...draft, note: e.target.value })} style={{ minHeight: 60 }} /></div>
             <div className="modal-actions">

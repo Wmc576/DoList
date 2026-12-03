@@ -6,9 +6,9 @@ import { getSettings, getTodos, getCalendar, saveTodos } from './store';
 import { currentWeekInfo } from './calendar-service';
 import { daysLeft } from '../shared/types';
 
-const TASK_DAILY = '校园待办提醒-每日汇总';
-const TASK_WEEKLY = '校园待办提醒-每周汇总';
-const TASK_CRITICAL = '校园待办提醒-临界提醒';
+const TASK_DAILY = '待办提醒-每日汇总';
+const TASK_WEEKLY = '待办提醒-每周汇总';
+const TASK_CRITICAL = '待办提醒-临界提醒';
 
 function pendingFile(): string {
   return path.join(app.getPath('userData'), 'background-notified.json');
@@ -65,7 +65,7 @@ export function runBackgroundReminder(kind: string) {
   const now = new Date();
   const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todos = getTodos().filter(t => !t.done);
-  let title = '校园待办提醒';
+  let title = '待办提醒';
   let body = '';
   if (kind === 'daily') {
     const list = todos.filter(t => t.dueDate === dateKey || (t.dueDate && daysLeft(t.dueDate, now) <= 1));

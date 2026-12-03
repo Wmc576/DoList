@@ -1,5 +1,5 @@
 export type Priority = 'high' | 'normal' | 'low';
-export type Category = '教务' | '教学' | '学生' | '个人' | '其他';
+export type Category = '工作' | '学习' | '成员' | '个人' | '其他';
 
 export interface Subtask {
   id: string;
@@ -7,7 +7,7 @@ export interface Subtask {
   done: boolean;
 }
 
-export type Recurrence = 'none' | 'daily' | 'workday' | 'weekly' | 'monthly';
+export type Recurrence = 'none' | 'daily' | 'workday' | 'weekly' | 'monthly' | 'everyNDays' | 'weekday';
 
 export interface Todo {
   id: string;
@@ -22,6 +22,9 @@ export interface Todo {
   note?: string;
   subtasks?: Subtask[];
   recurrence?: Recurrence;
+  /** everyNDays：间隔天数；weekday：0=周日 … 6=周六 */
+  recurrenceInterval?: number;
+  recurrenceWeekday?: number;
   recurrenceEnd?: string;
   skipDates?: string[];
   lastNotified?: string;
@@ -160,15 +163,15 @@ export interface ExtractRules {
   categories: Record<string, string[]>;
   highKeywords: string[];
   lowKeywords: string[];
-  /** 用户自定义词：学校、部门、教师、活动名，避免被切错 */
+  /** 用户自定义词：机构、部门、负责人、活动名，避免被切错 */
   dictionary: string[];
 }
 
 export const DEFAULT_EXTRACT_RULES: ExtractRules = {
   categories: {
-    '教务': ['教案', '教务', '考试', '监考', '成绩', '教研', '排课'],
-    '教学': ['上课', '课程', '实训', '听课', '评课'],
-    '学生': ['学生', '班级', '家长', '德育', '班主任'],
+    '工作': ['方案', '工作', '考试', '监考', '成绩', '教研', '排课'],
+    '学习': ['上课', '课程', '实训', '听课', '评课'],
+    '成员': ['成员', '团队', '小组', '协作'],
     '个人': ['培训', '学习', '个人', '请假', '报销'],
   },
   highKeywords: ['重要', '务必', '紧急', '尽快', '立即'],
@@ -282,7 +285,7 @@ export const CAT_SHAPE_PARAMS: Record<NonNullable<Settings['catShape']>, Record<
   bighead: { headSize: 1.36, headW: 1.16, headH: 1.12, eyeSize: 1.16, bodyW: 0.9 },
 };
 
-export const CATEGORIES: Category[] = ['教务', '教学', '学生', '个人', '其他'];
+export const CATEGORIES: Category[] = ['工作', '学习', '成员', '个人', '其他'];
 
 export function daysLeft(dueDate: string, now = new Date()): number {
   const due = new Date(dueDate + 'T00:00:00');

@@ -20,9 +20,9 @@ export interface ElectronAPI {
   getWeekInfo(): Promise<WeekInfoResult>;
   setCalendar(cal: CalendarData): Promise<CalendarData>;
   updateCalendarWeek(week: any): Promise<CalendarData>;
-  getSchedule(): Promise<ScheduleData>;
-  setSchedule(schedule: ScheduleData): Promise<ScheduleData>;
-  importScheduleFile(): Promise<ScheduleData | null>;
+  getSchedule(type?: 'course' | 'shift'): Promise<ScheduleData>;
+  setSchedule(schedule: ScheduleData, type?: 'course' | 'shift'): Promise<ScheduleData>;
+  importScheduleFile(type?: 'course' | 'shift'): Promise<ScheduleData | null>;
   getNotifications(): Promise<NotificationRecord[]>;
   clearNotifications(): Promise<boolean>;
   markNotificationHandled(id: string): Promise<import('../shared/types').NotificationRecord[]>;

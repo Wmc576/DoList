@@ -17,7 +17,7 @@ export function parseQuickAdd(input: string, now = new Date()): ParsedQuickAdd {
   const catMatch = text.match(/#([^\s#!]+)/);
   if (catMatch) {
     const c = catMatch[1];
-    const valid: Category[] = ['教务', '教学', '学生', '个人', '其他'];
+    const valid: Category[] = ['工作', '学习', '成员', '个人', '其他'];
     category = valid.includes(c as Category) ? c as Category : '其他';
     text = text.replace(catMatch[0], ' ');
   }

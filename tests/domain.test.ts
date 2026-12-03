@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseQuickAdd } from '../src/shared/nlp';
-import { nextDueDate } from '../src/shared/recurrence';
+import { nextDueDate, recurrenceLabel } from '../src/shared/recurrence';
 import { resolveDate } from '../src/shared/date';
 import { extractTodosLocally } from '../src/main/local-extract';
 import { parseCalendarLocally } from '../src/main/local-calendar';
@@ -33,22 +33,22 @@ describe('日期解析', () => {
 
 describe('自然语言速记', () => {
   it('解析标题/日期/分类/优先级', () => {
-    const r = parseQuickAdd('周五下午交月考成绩 #教务 !高', NOW);
+    const r = parseQuickAdd('周五下午交阶段测评成绩 #工作 !高', NOW);
     expect(r.dueDate).toBe('2026-12-04');
-    expect(r.category).toBe('教务');
+    expect(r.category).toBe('工作');
     expect(r.priority).toBe('high');
-    expect(r.title).toContain('月考成绩');
+    expect(r.title).toContain('阶段测评成绩');
     expect(r.note).toBe('下午');
   });
 });
 
 describe('批量导入', () => {
   it('解析表格粘贴文本', () => {
-    const rows = parseBatchText('提交本月教案\t11月27日\t教务\t高\n月考监考\t12月5日\t教学\t普通');
+    const rows = parseBatchText('提交本月方案\t11月27日\t工作\t高\n阶段测评监考\t12月5日\t学习\t普通');
     expect(rows.length).toBe(2);
-    expect(rows[0].title).toContain('提交本月教案');
+    expect(rows[0].title).toContain('提交本月方案');
     expect(rows[0].dueDate).toBe('2026-11-27');
-    expect(rows[0].category).toBe('教务');
+    expect(rows[0].category).toBe('工作');
     expect(rows[0].priority).toBe('high');
   });
 });
@@ -63,32 +63,38 @@ describe('周期规则', () => {
   it('跳过指定日期', () => {
     expect(nextDueDate('2026-12-01', 'weekly', ['2026-12-08'])).toBe('2026-12-15');
   });
+  it('支持每隔 N 天与指定周几', () => {
+    expect(nextDueDate('2026-12-01', 'everyNDays', [], { interval: 3 })).toBe('2026-12-04');
+    expect(nextDueDate('2026-12-01', 'weekday', [], { weekday: 5 })).toBe('2026-12-04');
+    expect(recurrenceLabel('everyNDays', { interval: 3 })).toBe('每 3 天');
+    expect(recurrenceLabel('weekday', { weekday: 5 })).toBe('每周五');
+  });
 });
 
 describe('本地事项提取', () => {
   it('从通知文本提取两条待办', () => {
-    const items = extractTodosLocally('请于11月27日前提交本月教案。下周一前完成月考成绩录入。');
+    const items = extractTodosLocally('请于11月27日前提交本月方案。下周一前完成阶段测评成绩录入。');
     expect(items.length).toBe(2);
-    expect(items[0].title).toContain('提交本月教案');
+    expect(items[0].title).toContain('提交本月方案');
     expect(items[0].dueDate).toBe('2026-11-27');
     expect(items[1].dueDate).toBe('2026-12-07');
   });
 
   it('从一段话提炼多件事及关键信息', () => {
-    const items = extractTodosLocally('请各位老师于11月27日前提交本月教案，下周一前完成月考成绩录入，周五下午三点组织教研组会议，务必统计学生出勤情况。');
+    const items = extractTodosLocally('请各位联系人于11月27日前提交本月方案，下周一前完成阶段测评成绩录入，周五下午三点组织项目组会议，务必统计成员出勤情况。');
     expect(items.length).toBe(4);
-    expect(items.map(i => i.title).join('|')).toContain('提交本月教案');
-    expect(items.map(i => i.title).join('|')).toContain('完成月考成绩录入');
-    expect(items.map(i => i.title).join('|')).toContain('组织教研组会议');
-    expect(items.map(i => i.title).join('|')).toContain('统计学生出勤情况');
+    expect(items.map(i => i.title).join('|')).toContain('提交本月方案');
+    expect(items.map(i => i.title).join('|')).toContain('完成阶段测评成绩录入');
+    expect(items.map(i => i.title).join('|')).toContain('组织项目组会议');
+    expect(items.map(i => i.title).join('|')).toContain('统计成员出勤情况');
     expect(items[0].dueDate).toBe('2026-11-27');
     expect(items[1].dueDate).toBe('2026-12-07');
-    expect(items.some(i => i.category === '教务')).toBe(true);
+    expect(items.some(i => i.category === '工作')).toBe(true);
     expect(items.some(i => i.priority === 'high')).toBe(true);
   });
 
   it('同上继承上下文，延期修改上一条', () => {
-    const items = extractTodosLocally('周五前提交教案。同上，统计出勤。延期到下周一。');
+    const items = extractTodosLocally('周五前提交方案。同上，统计出勤。延期到下周一。');
     expect(items.length).toBe(2);
     expect(items[0].dueDate).toBe('2026-12-04');
     expect(items[1].title).toContain('同上');
@@ -96,14 +102,14 @@ describe('本地事项提取', () => {
   });
 
   it('同天同名不同备注不去重', () => {
-    const items = extractTodosLocally('周五前提交本月教案（教务处），周五前提交本月教案（教研室，附电子版）。');
+    const items = extractTodosLocally('周五前提交本月方案（工作处），周五前提交本月方案（教研室，附电子版）。');
     expect(items.length).toBe(2);
   });
 });
 
 describe('文本归一化与 AI 校验', () => {
   it('归一化全角字符、HTML 与 URL', () => {
-    const out = normalizeInputText('请于１２月５日前提交＜b＞教案＜/b＞ https://example.com  🎉');
+    const out = normalizeInputText('请于１２月５日前提交＜b＞方案＜/b＞ https://example.com  🎉');
     expect(out).toContain('12月5日前提交');
     expect(out).not.toContain('<b>');
     expect(out).not.toContain('example.com');
@@ -111,7 +117,7 @@ describe('文本归一化与 AI 校验', () => {
 
   it('拒绝结构错误的 AI 返回', () => {
     expect(() => validateExtractedTodos({ title: 'x' })).toThrow();
-    const result = validateExtractedTodos([{ title: '提交教案', dueDate: 'bad', category: '未知', priority: '紧急' }]);
+    const result = validateExtractedTodos([{ title: '提交方案', dueDate: 'bad', category: '未知', priority: '紧急' }]);
     expect(result.items[0].dueDate).toBe('');
     expect(result.items[0].category).toBe('其他');
     expect(result.items[0].priority).toBe('normal');
@@ -124,16 +130,16 @@ describe('文本归一化与 AI 校验', () => {
   });
 
   it('OCR 后处理清理页码与日期斜杠', () => {
-    expect(postProcessOcr('请于12/5前提交\n第 1 页\n教案')).toContain('12-5前提交');
+    expect(postProcessOcr('请于12/5前提交\n第 1 页\n方案')).toContain('12-5前提交');
   });
 
   it('CSV 引号内逗号不切列', () => {
-    const rows = parseBatchText('"提交本月教案，含附件"\t12月5日\t教务\t高');
-    expect(rows[0].title).toContain('本月教案,含附件');
+    const rows = parseBatchText('"提交本月方案，含附件"\t12月5日\t工作\t高');
+    expect(rows[0].title).toContain('本月方案,含附件');
   });
 
   it('取消事项修改上一条', () => {
-    const items = extractTodosLocally('周五前提交教案。取消。');
+    const items = extractTodosLocally('周五前提交方案。取消。');
     expect(items.length).toBe(1);
     expect(items[0].title).toContain('已取消');
     expect(items[0].dueDate).toBe('');
@@ -150,15 +156,15 @@ describe('文本归一化与 AI 校验', () => {
   });
 
   it('双通道融合不重复且 AI 优先', () => {
-    const local = extractTodosLocally('周五前提交教案。');
+    const local = extractTodosLocally('周五前提交方案。');
     const ai = [{ ...local[0], source: 'ai' as const, confidence: 0.95 }];
     expect(fuseTodos(ai, local).length).toBe(1);
   });
 });
 
-describe('校历解析与周次', () => {
-  it('解析样例校历文本', () => {
-    const sample = `浙江省机电技师学院 2026学年第一学期校历 信息技术系 2026年9月 周别 日 一 二 三 四 五 六 备 注 一 30 31 9月1日 2 3 4 5 教职工报到 二 6 7 8 9 10 11 12 三 13 14 15 16 17 18 19`;
+describe('计划表解析与周次', () => {
+  it('解析样例计划表文本', () => {
+    const sample = `示例机构 2026学年第一学期计划表 示例部门 2026年9月 周别 日 一 二 三 四 五 六 备 注 一 30 31 9月1日 2 3 4 5 教职工报到 二 6 7 8 9 10 11 12 三 13 14 15 16 17 18 19`;
     const cal = parseCalendarLocally(sample);
     expect(cal.weeks.length).toBe(3);
     expect(cal.weeks[0].startDate).toBe('2026-08-30');

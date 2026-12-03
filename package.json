@@ -1,6 +1,6 @@
 {
   "name": "school-todo-reminder",
-  "version": "1.5.2",
+  "version": "1.5.3",
   "description": "学校工作桌面待办提醒软件",
   "main": "dist/main/index.js",
   "scripts": {
@@ -45,7 +45,7 @@
         "releaseType": "release"
       }
     ],
-    "productName": "校园待办提醒",
+    "productName": "待办提醒",
     "files": [
       "dist/main/**/*",
       "dist/renderer/**/*",
@@ -67,12 +67,14 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "assets/icon.ico"
+      "icon": "assets/icon.ico",
+      "executableName": "待办提醒"
     },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": false,
+      "artifactName": "待办提醒 Setup ${version}.${ext}",
       "include": "build/installer.nsh"
     }
   }

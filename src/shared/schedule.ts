@@ -65,8 +65,8 @@ function pickLocation(text: string): string | undefined {
 }
 
 function pickTeacher(text: string, parts: string[], hasAnchor: boolean): string | undefined {
-  const labeled = parts.find(p => /(老师|教师|导师|教授|班主任)/.test(p))
-    || text.match(/([\u4e00-\u9fa5]{2,4}(?:老师|教师|导师|教授))/)?.[1];
+  const labeled = parts.find(p => /(联系人|负责人|导师|讲师)/.test(p))
+    || text.match(/([\u4e00-\u9fa5]{2,4}(?:联系人|负责人|导师|讲师))/)?.[1];
   if (labeled) return labeled.slice(0, 20);
   if (!hasAnchor || parts.length < 3) return undefined;
   const candidates = parts.filter(p =>
@@ -95,7 +95,7 @@ function parseCell(cell: string): Omit<ScheduleEntry, 'id' | 'day' | 'period'> |
     // OCR 会把同一门课拆成多个词，中文之间不留空格
     .replace(/([\u4e00-\u9fa5])\s+(?=[\u4e00-\u9fa5])/g, '$1')
     .replace(/^(课程|科目|内容)[:：]\s*/, '')
-    .replace(/(老师|教师|导师|教授)\s*[:：].*$/, '')
+    .replace(/(联系人|负责人|导师|教授)\s*[:：].*$/, '')
     .replace(/[，,。；;:：]+$/g, '')
     .trim();
   if (!title) title = raw;

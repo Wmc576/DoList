@@ -9,6 +9,7 @@ import {
   SearchIcon, TrashIcon, UndoIcon,
 } from './Icons';
 import { parseQuickAdd } from '../../shared/nlp';
+import { recurrenceLabel } from '../../shared/recurrence';
 import { useI18n } from '../hooks/useI18n';
 
 type Filter = 'today' | 'all' | 'week' | 'overdue' | 'done';
@@ -37,19 +38,21 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const [editing, setEditing] = useState<Todo | null>(null);
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState('');
-  const [category, setCategory] = useState<Category>('教务');
+  const [category, setCategory] = useState<Category>('工作');
   const [priority, setPriority] = useState<Priority>('normal');
   const [note, setNote] = useState('');
   const [subtaskText, setSubtaskText] = useState('');
   const [recurrence, setRecurrence] = useState<Recurrence>('none');
+  const [recurrenceInterval, setRecurrenceInterval] = useState(2);
+  const [recurrenceWeekday, setRecurrenceWeekday] = useState(1);
   const [recurrenceEnd, setRecurrenceEnd] = useState('');
   const [showUndo, setShowUndo] = useState(false);
   const dragId = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
 
   const resetForm = () => {
-    setTitle(''); setDueDate(''); setCategory('教务'); setPriority('normal');
-    setNote(''); setSubtaskText(''); setRecurrence('none'); setRecurrenceEnd(''); setEditing(null);
+    setTitle(''); setDueDate(''); setCategory('工作'); setPriority('normal');
+    setNote(''); setSubtaskText(''); setRecurrence('none'); setRecurrenceInterval(2); setRecurrenceWeekday(1); setRecurrenceEnd(''); setEditing(null);
   };
 
   const submit = async () => {
@@ -69,9 +72,15 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
       const old = oldSubs.find(o => o.title === s);
       return old ? { ...old } : { id: `${Date.now()}-${i}`, title: s, done: false };
     });
+    const repeatFields = {
+      recurrence,
+      recurrenceInterval: recurrence === 'everyNDays' ? Math.max(1, Math.round(recurrenceInterval)) : undefined,
+      recurrenceWeekday: recurrence === 'weekday' ? Math.max(0, Math.min(6, Math.round(recurrenceWeekday))) : undefined,
+      recurrenceEnd: recurrenceEnd || undefined,
+    };
     const todo: Todo = editing
-      ? { ...editing, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, recurrence, recurrenceEnd: recurrenceEnd || undefined, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined }
-      : { id: `${Date.now()}-${Math.random()}`, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, recurrence, recurrenceEnd: recurrenceEnd || undefined, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined, done: false, createdAt: Date.now(), order: todos.length };
+      ? { ...editing, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, ...repeatFields, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined }
+      : { id: `${Date.now()}-${Math.random()}`, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, ...repeatFields, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined, done: false, createdAt: Date.now(), order: todos.length };
     if (editing) await api().updateTodo(todo); else await api().addTodo(todo);
     resetForm(); onReload(); onDone?.();
   };
@@ -79,7 +88,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const startEdit = (t: Todo) => {
     setEditing(t); setTitle(t.title); setDueDate(t.dueDate); setCategory(t.category); setPriority(t.priority);
     setNote(t.note || ''); setSubtaskText((t.subtasks || []).map(s => s.title).join('\n'));
-    setRecurrence(t.recurrence || 'none'); setRecurrenceEnd(t.recurrenceEnd || '');
+    setRecurrence(t.recurrence || 'none'); setRecurrenceInterval(t.recurrenceInterval || 2); setRecurrenceWeekday(t.recurrenceWeekday ?? 1); setRecurrenceEnd(t.recurrenceEnd || '');
   };
 
   const todayKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
@@ -148,7 +157,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
             <span>#{item.category}</span>
             {item.priority === 'high' && <span className="urgent">高优先级</span>}
             {item.pinned && <span>{t('pin')}</span>}
-            {item.recurrence && item.recurrence !== 'none' && <span><RepeatIcon size={10} style={{ display: 'inline', verticalAlign: '-1px' }} />{t('repeat')}</span>}
+            {item.recurrence && item.recurrence !== 'none' && <span><RepeatIcon size={10} style={{ display: 'inline', verticalAlign: '-1px' }} />{recurrenceLabel(item.recurrence, { interval: item.recurrenceInterval, weekday: item.recurrenceWeekday })}</span>}
           </div>
           {item.note && <div className="todo-note">{item.note}</div>}
           {item.subtasks && item.subtasks.length > 0 && (
@@ -187,7 +196,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
         <div className="form-row">
           <div className="form-group" style={{ flex: 3 }}>
             <label>{t('title')}</label>
-            <input ref={focusRef} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="例如：周五交月考成绩 #教务 !高（可直接解析）" />
+            <input ref={focusRef} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="例如：周五交阶段测评成绩 #工作 !高（可直接解析）" />
           </div>
           <div className="form-group">
             <label>{t('dueDate')}</label>
@@ -197,7 +206,9 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
         <div className="form-row">
           <div className="form-group"><label>{t('category')}</label><select value={category} onChange={e => setCategory(e.target.value as Category)}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
           <div className="form-group"><label>{t('priority')}</label><select value={priority} onChange={e => setPriority(e.target.value as Priority)}><option value="high">高</option><option value="normal">普通</option><option value="low">低</option></select></div>
-          <div className="form-group"><label>重复</label><select value={recurrence} onChange={e => setRecurrence(e.target.value as Recurrence)}><option value="none">{t('none')}</option><option value="daily">{t('daily')}</option><option value="workday">{t('workday')}</option><option value="weekly">{t('weekly')}</option><option value="monthly">{t('monthly')}</option></select></div>
+          <div className="form-group"><label>重复</label><select value={recurrence} onChange={e => setRecurrence(e.target.value as Recurrence)}><option value="none">{t('none')}</option><option value="daily">{t('daily')}</option><option value="workday">{t('workday')}</option><option value="weekly">{t('weekly')}</option><option value="monthly">{t('monthly')}</option><option value="everyNDays">每隔 N 天</option><option value="weekday">每周指定一天</option></select></div>
+          {recurrence === 'everyNDays' && <div className="form-group"><label>间隔天数</label><input type="number" min="1" max="365" value={recurrenceInterval} onChange={e => setRecurrenceInterval(Number(e.target.value))} /></div>}
+          {recurrence === 'weekday' && <div className="form-group"><label>提醒日</label><select value={recurrenceWeekday} onChange={e => setRecurrenceWeekday(Number(e.target.value))}>{['周日','周一','周二','周三','周四','周五','周六'].map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>}
           {recurrence !== 'none' && <div className="form-group"><label>结束日期（可选）</label><input type="date" value={recurrenceEnd} onChange={e => setRecurrenceEnd(e.target.value)} /></div>}
           <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
             <button className="btn btn-primary" onClick={submit}>{editing ? '保存修改' : '添加'}</button>

@@ -107,14 +107,14 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">我同意发送内容到 AI 服务</div><div className="setting-desc">未勾选时始终使用本地 OCR 与本地提取，不联网</div></div><div className={`toggle ${s.aiConsent ? 'on' : ''}`} role="switch" aria-checked={s.aiConsent} onClick={() => update({ aiConsent: !s.aiConsent })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('extractRules')}</div><div className="setting-desc">JSON 格式：分类关键词、高/低优先级关键词；留空使用默认规则</div></div></div>
         <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 11, fontFamily: 'monospace' }} />
-        <div className="setting-row"><div><div className="setting-label">自定义词典</div><div className="setting-desc">学校、部门、教师或活动名，用逗号分隔；用于提升切词与标题准确度</div></div></div>
+        <div className="setting-row"><div><div className="setting-label">自定义词典</div><div className="setting-desc">机构、部门、负责人或活动名，用逗号分隔；用于提升切词与标题准确度</div></div></div>
         <textarea value={(() => { try { return (JSON.parse(s.extractRulesJson).dictionary || []).join('，'); } catch { return ''; } })()}
           onChange={e => {
             let base: any = {};
             try { base = JSON.parse(s.extractRulesJson); } catch { base = DEFAULT_EXTRACT_RULES; }
             update({ extractRulesJson: JSON.stringify({ ...base, dictionary: e.target.value.split(/[,，\n]/).map(x => x.trim()).filter(Boolean) }) });
           }}
-          placeholder="例如：浙江省机电技师学院，教务处，李老师" style={{ width: '100%', minHeight: 46, fontSize: 11 }} />
+          placeholder="例如：示例机构，工作处，李联系人" style={{ width: '100%', minHeight: 46, fontSize: 11 }} />
       </>)}
 
       {section('appearance', <MonitorIcon size={16} />, t('appearance'), <>

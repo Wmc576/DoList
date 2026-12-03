@@ -1,6 +1,6 @@
 import Store from 'electron-store';
 import { safeStorage } from 'electron';
-import { DEFAULT_SETTINGS, type CalendarData, type NotificationRecord, type ScheduleData, type Settings, type Todo } from '../shared/types';
+import { DEFAULT_SETTINGS, type CalendarData, type NotificationRecord, type ScheduleData, type ScheduleType, type Settings, type Todo } from '../shared/types';
 import { DEFAULT_CALENDAR } from '../shared/calendar-data';
 import { DEFAULT_SCHEDULE } from '../shared/schedule';
 
@@ -9,6 +9,7 @@ interface StoreSchema {
   settings: Settings;
   calendar: CalendarData;
   schedule: ScheduleData;
+  shiftSchedule: ScheduleData;
   notifications: NotificationRecord[];
 }
 
@@ -18,6 +19,7 @@ const store = new Store<StoreSchema>({
     settings: DEFAULT_SETTINGS,
     calendar: DEFAULT_CALENDAR,
     schedule: DEFAULT_SCHEDULE,
+    shiftSchedule: { ...DEFAULT_SCHEDULE, name: '我的排班表', type: 'shift' },
     notifications: [],
   },
 });
@@ -63,11 +65,17 @@ export function saveCalendar(calendar: CalendarData): void {
   store.set('calendar', { ...calendar, parserVersion: calendar.parserVersion ?? 1 });
 }
 
-export function getSchedule(): ScheduleData {
-  return { ...DEFAULT_SCHEDULE, ...(store.get('schedule') || {}) };
+function scheduleKey(type: ScheduleType): 'schedule' | 'shiftSchedule' {
+  return type === 'shift' ? 'shiftSchedule' : 'schedule';
 }
-export function saveSchedule(schedule: ScheduleData): void {
-  store.set('schedule', { ...schedule, parserVersion: schedule.parserVersion ?? 1 });
+export function getSchedule(type: ScheduleType = 'course'): ScheduleData {
+  const fallback = type === 'shift'
+    ? { ...DEFAULT_SCHEDULE, name: '我的排班表', type: 'shift' as const }
+    : DEFAULT_SCHEDULE;
+  return { ...fallback, ...(store.get(scheduleKey(type)) || {}) };
+}
+export function saveSchedule(schedule: ScheduleData, type: ScheduleType = schedule.type || 'course'): void {
+  store.set(scheduleKey(type), { ...schedule, type, parserVersion: schedule.parserVersion ?? 1 });
 }
 
 export function getNotifications(): NotificationRecord[] { return store.get('notifications') || []; }
@@ -231,16 +239,18 @@ export function exportAll() {
     todos: getTodos(),
     settings: store.get('settings') || DEFAULT_SETTINGS,
     calendar: getCalendar(),
-    schedule: getSchedule(),
+    schedule: getSchedule('course'),
+    shiftSchedule: getSchedule('shift'),
     notifications: getNotifications(),
-    version: 4,
+    version: 5,
   };
 }
 
-export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; schedule: ScheduleData; notifications: NotificationRecord[] }>): void {
+export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; schedule: ScheduleData; shiftSchedule: ScheduleData; notifications: NotificationRecord[] }>): void {
   if (Array.isArray(data.todos)) store.set('todos', data.todos);
   if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 12 });
   if (data.calendar && Array.isArray(data.calendar.weeks)) store.set('calendar', { ...data.calendar, parserVersion: data.calendar.parserVersion ?? 1 });
-  if (data.schedule && Array.isArray(data.schedule.entries)) store.set('schedule', { ...DEFAULT_SCHEDULE, ...data.schedule, parserVersion: data.schedule.parserVersion ?? 1 });
+  if (data.schedule && Array.isArray(data.schedule.entries)) store.set('schedule', { ...DEFAULT_SCHEDULE, ...data.schedule, type: 'course', parserVersion: data.schedule.parserVersion ?? 1 });
+  if (data.shiftSchedule && Array.isArray(data.shiftSchedule.entries)) store.set('shiftSchedule', { ...DEFAULT_SCHEDULE, ...data.shiftSchedule, type: 'shift', parserVersion: data.shiftSchedule.parserVersion ?? 1 });
   if (Array.isArray(data.notifications)) store.set('notifications', data.notifications.slice(0, 100));
 }

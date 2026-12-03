@@ -4,7 +4,7 @@ import type { CalendarData, Settings, Todo } from '../shared/types';
 export function buildIcs(): string {
   const esc = (s: string) => s.replace(/([,;\\])/g, '\\$1').replace(/\n/g, '\\n');
   const todos = getTodos().filter(t => t.dueDate);
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//校园待办提醒//ZH'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//待办提醒//ZH'];
   for (const t of todos) {
     const day = t.dueDate.replace(/-/g, '');
     lines.push('BEGIN:VEVENT', `UID:${t.id}@school-todo`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
@@ -16,7 +16,7 @@ export function buildIcs(): string {
     if (!w.note && !w.goal) continue;
     lines.push('BEGIN:VEVENT', `UID:week-${w.week}@school-todo`, `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').slice(0, 15)}Z`,
       `DTSTART;VALUE=DATE:${w.startDate.replace(/-/g, '')}`, `DTEND;VALUE=DATE:${w.endDate.replace(/-/g, '')}`,
-      `SUMMARY:第${w.week}周 · 校历`, `DESCRIPTION:${esc([w.note, w.goal ? `周目标：${w.goal}` : ''].filter(Boolean).join(' | '))}`, 'END:VEVENT');
+      `SUMMARY:第${w.week}周 · 计划表`, `DESCRIPTION:${esc([w.note, w.goal ? `周目标：${w.goal}` : ''].filter(Boolean).join(' | '))}`, 'END:VEVENT');
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');

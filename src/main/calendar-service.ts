@@ -10,7 +10,7 @@ export function currentWeekInfo(calendar: CalendarData, now = new Date()) {
   return { week: last, inSemester: false, message: '学期已结束' };
 }
 
-// 从校历文本解析周次 (供 AI 解析失败时的兜底参考，保留接口)
+// 从计划表文本解析周次 (供 AI 解析失败时的兜底参考，保留接口)
 export function weekDays(week: { startDate: string }): string[] {
   const start = new Date(week.startDate + 'T00:00:00');
   const days: string[] = [];

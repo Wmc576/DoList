@@ -120,7 +120,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
         </div>
         <div className="form-group">
           <label>或直接输入通知文字（支持 Ctrl+V）</label>
-          <textarea value={text} onChange={e => setText(e.target.value)} placeholder={'例如：请各位老师于 11月27日前 提交本月教案，下周一前完成月考成绩录入……'} />
+          <textarea value={text} onChange={e => setText(e.target.value)} placeholder={'例如：请各位联系人于 11月27日前 提交本月方案，下周一前完成阶段测评成绩录入……'} />
         </div>
         <div style={{ marginTop: 12 }}>
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={extract} disabled={status === 'loading'}><ScanIcon size={14} />{status === 'loading' ? '识别中...' : '开始识别'}</button>
@@ -130,7 +130,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
       <div className="card">
         <h3>{t('batchImport')}（Excel / 钉钉）</h3>
         <div className="setting-desc" style={{ marginBottom: 8 }}>{t('batchHint')}</div>
-        <textarea value={batchText} onChange={e => parseBatch(e.target.value)} placeholder={'事项标题\t截止日期\t分类\t优先级\n提交本月教案\t11月27日\t教务\t高'} style={{ minHeight: 80 }} />
+        <textarea value={batchText} onChange={e => parseBatch(e.target.value)} placeholder={'事项标题\t截止日期\t分类\t优先级\n提交本月方案\t11月27日\t工作\t高'} style={{ minHeight: 80 }} />
         <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
           <input ref={batchFileRef} type="file" accept=".csv,.txt" style={{ display: 'none' }} onChange={e => e.target.files?.[0] && onBatchFile(e.target.files[0])} />
           <button className="btn btn-ghost" onClick={() => batchFileRef.current?.click()}>选择 CSV/TXT</button>

@@ -18,9 +18,9 @@ export function parseRules(json?: string): ExtractRules {
 }
 
 const ENGLISH_CATEGORY_HINTS: Record<string, string[]> = {
-  '教务': ['teaching plan', 'exam', 'score', 'roster', 'grade'],
-  '教学': ['class', 'course', 'training', 'lesson'],
-  '学生': ['student', 'parent', 'class meeting'],
+  '工作': ['teaching plan', 'exam', 'score', 'roster', 'grade'],
+  '学习': ['class', 'course', 'training', 'lesson'],
+  '成员': ['student', 'parent', 'class meeting'],
   '个人': ['personal', 'leave', 'reimbursement'],
 };
 
@@ -54,7 +54,7 @@ function splitSentences(text: string): string[] {
 
 function cleanTitle(raw: string): string {
   return raw
-    .replace(/^(请(各位)?(老师|同学|同事们|大家)?|麻烦|敬请注意|请注意|请务必|务必|记得|需要|要求|请及时|please|kindly|remember to|need to)\s*/gi, '')
+    .replace(/^(请(各位)?(联系人|同学|同事们|大家)?|麻烦|敬请注意|请注意|请务必|务必|记得|需要|要求|请及时|please|kindly|remember to|need to)\s*/gi, '')
     .replace(/^(今天|明天|后天|today|tomorrow)\s*[:：]\s*/gi, '')
     .replace(/^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*\d{1,2}\s*[:：]\s*/gi, '')
     .replace(/^(于|在)\s*/g, '')

@@ -5,7 +5,7 @@ import { CheckIcon, PaletteIcon, PinIcon, ScanIcon } from './Icons';
 interface Props { settings: Settings; onClose(): void; }
 
 const STEPS = [
-  { icon: <ScanIcon size={22} />, title: '一键智能扫描', text: '点击小窗的"智能扫描"，框选学校通知，自动识别文字并提取事项；也可按快捷键随时截图。' },
+  { icon: <ScanIcon size={22} />, title: '一键智能扫描', text: '点击小窗的"智能扫描"，框选工作通知，自动识别文字并提取事项；也可按快捷键随时截图。' },
   { icon: <PinIcon size={22} />, title: '固定重要卡片', text: '点卡片上的图钉，把最重要的事项固定到桌面小窗；卡片可拖动排序、展开查看详情。' },
   { icon: <PaletteIcon size={22} />, title: '切换主题与背景', text: '点小窗右上角调色板切换 7 套纯色主题（含夜读黑）；设置里还能选自定义图片背景、提醒和开机自启。' },
 ];

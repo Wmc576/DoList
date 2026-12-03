@@ -23,7 +23,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
   const [editingGoal, setEditingGoal] = useState(false);
   const [goalDraft, setGoalDraft] = useState('');
   const [selectedDate, setSelectedDate] = useState('');
-  const [mode, setMode] = useState<'week' | 'month'>('week');
+  const [mode, setMode] = useState<'week' | 'month'>('month');
   const [monthOffset, setMonthOffset] = useState(0);
 
   useEffect(() => { api().getWeekInfo().then(setWeekInfo); }, []);
