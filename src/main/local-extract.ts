@@ -18,9 +18,9 @@ export function parseRules(json?: string): ExtractRules {
 }
 
 const ENGLISH_CATEGORY_HINTS: Record<string, string[]> = {
-  '工作': ['teaching plan', 'exam', 'score', 'roster', 'grade'],
-  '学习': ['class', 'course', 'training', 'lesson'],
-  '成员': ['student', 'parent', 'class meeting'],
+  '工作': ['meeting', 'review', 'deliverable', 'report', 'project'],
+  '学习': ['course', 'training', 'reading', 'practice'],
+  '成员': ['team', 'member', 'group', 'collaboration'],
   '个人': ['personal', 'leave', 'reimbursement'],
 };
 

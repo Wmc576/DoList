@@ -15,7 +15,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const t = useI18n();
   const [s, setLocal] = useState<Settings>(settings);
   const [msg, setMsg] = useState('');
-  const [open, setOpen] = useState<Record<Group, boolean>>({ ai: true, appearance: true, capture: true, reminder: true, data: true });
+  const [open, setOpen] = useState<Record<Group, boolean>>({ ai: false, appearance: true, capture: false, reminder: true, data: false });
   const imageRef = useRef<HTMLInputElement>(null);
   const settingsRef = useRef<Settings>(settings);
   const saveTimer = useRef<number | null>(null);

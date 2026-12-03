@@ -1,4 +1,4 @@
-import type { ScheduleData, ScheduleEntry } from './types';
+import type { ShiftData, ShiftEntry } from './types';
 import { normalizeInputText } from './text-normalize';
 
 const DEFAULT_NAME = '我的排班表';
@@ -20,30 +20,27 @@ function rowsFromText(text: string): string[][] {
   });
 }
 
-function makeEntry(date: string, employee: string, shift: string, index: number): ScheduleEntry | null {
+function makeEntry(date: string, employee: string, shift: string, index: number): ShiftEntry | null {
   if (!date || !employee || !shift) return null;
   const time = shift.match(/\d{1,2}[:：]\d{2}\s*[-–~至]\s*\d{1,2}[:：]\d{2}/)?.[0].replace(/\s/g, '');
   const code = shift.match(/^\s*(早班|中班|晚班|夜班|休息|休假|调休|行政班|早|中|晚|夜|休|年假|事假)/)?.[1]
     || shift.slice(0, 8);
   return {
     id: `shift-${Date.now()}-${index}`,
-    day: +date.slice(-2),
-    period: index,
-    title: `${employee} ${code}`,
+    date,
     employee,
     shift: code,
-    date,
     time,
     note: shift.length > 8 ? shift.slice(0, 80) : undefined,
   };
 }
 
 /** 排班表专用解析：日期列 + 成员行，或“日期 成员 班次”的行格式 */
-export function parseShiftText(text: string, now = new Date()): ScheduleData {
+export function parseShiftText(text: string, now = new Date()): ShiftData {
   const normalized = normalizeInputText(text);
   const rows = rowsFromText(normalized);
   const year = now.getFullYear();
-  const entries: ScheduleEntry[] = [];
+  const entries: ShiftEntry[] = [];
   let index = 0;
 
   let headerIndex = -1;
@@ -58,8 +55,7 @@ export function parseShiftText(text: string, now = new Date()): ScheduleData {
       const employee = rows[r][0] || '';
       if (!employee || dateOf(employee, year)) continue;
       for (let c = 1; c < rows[r].length; c++) {
-        const date = headerDates[c];
-        const entry = makeEntry(date || '', employee, rows[r][c] || '', index++);
+        const entry = makeEntry(headerDates[c] || '', employee, rows[r][c] || '', index++);
         if (entry) entries.push(entry);
       }
     }
@@ -74,11 +70,11 @@ export function parseShiftText(text: string, now = new Date()): ScheduleData {
     }
   }
 
-  const employees = [...new Set(entries.map(e => e.employee).filter((v): v is string => !!v))];
+  const members = [...new Set(entries.map(e => e.employee).filter((v): v is string => !!v))];
   return {
     name: DEFAULT_NAME,
     type: 'shift',
-    periods: employees,
+    members,
     entries,
     rawText: normalized.slice(0, 20000),
     importedAt: Date.now(),

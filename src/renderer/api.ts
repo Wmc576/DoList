@@ -1,4 +1,4 @@
-import type { CalendarData, ExtractedTodo, NotificationRecord, ScheduleData, Settings, Todo } from '../shared/types';
+import type { CalendarData, ExtractedTodo, NotificationRecord, ScheduleData, Settings, ShiftData, Todo } from '../shared/types';
 
 interface WeekInfoResult {
   week: { week: number; startDate: string; endDate: string; note: string };
@@ -20,10 +20,12 @@ export interface ElectronAPI {
   getWeekInfo(): Promise<WeekInfoResult>;
   setCalendar(cal: CalendarData): Promise<CalendarData>;
   updateCalendarWeek(week: any): Promise<CalendarData>;
-  getSchedule(type?: 'course' | 'shift'): Promise<ScheduleData>;
-  setSchedule(schedule: ScheduleData, type?: 'course' | 'shift'): Promise<ScheduleData>;
-  importScheduleFile(type?: 'course' | 'shift'): Promise<ScheduleData | null>;
-  importShiftFile(): Promise<ScheduleData | null>;
+  getSchedule(): Promise<ScheduleData>;
+  setSchedule(schedule: ScheduleData): Promise<ScheduleData>;
+  importScheduleFile(): Promise<ScheduleData | null>;
+  getShiftSchedule(): Promise<ShiftData>;
+  setShiftSchedule(schedule: ShiftData): Promise<ShiftData>;
+  importShiftFile(): Promise<ShiftData | null>;
   getNotifications(): Promise<NotificationRecord[]>;
   clearNotifications(): Promise<boolean>;
   markNotificationHandled(id: string): Promise<import('../shared/types').NotificationRecord[]>;

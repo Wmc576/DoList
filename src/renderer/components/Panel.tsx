@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { api } from '../api';
-import { CATEGORIES, daysLeft, formatDueLabel, type CalendarData, type ExtractedTodo, type ScheduleData, type Settings, type Todo } from '../../shared/types';
+import { CATEGORIES, daysLeft, formatDueLabel, type CalendarData, type ExtractedTodo, type ScheduleData, type Settings, type ShiftData, type Todo } from '../../shared/types';
 import TodoView from './TodoView';
 import CalendarView from './CalendarView';
 import ScheduleView from './ScheduleView';
@@ -20,13 +20,13 @@ export default function Panel() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
-  const [shiftSchedule, setShiftSchedule] = useState<ScheduleData | null>(null);
+  const [shiftSchedule, setShiftSchedule] = useState<ShiftData | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [hoverPill, setHoverPill] = useState({ top: 0, height: 42, visible: false, danger: false });
 
   const reload = async () => {
-    const [t, s, c, sch, shift] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule('course'), api().getSchedule('shift')]);
+    const [t, s, c, sch, shift] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule(), api().getShiftSchedule()]);
     setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch); setShiftSchedule(shift);
   };
 
@@ -124,7 +124,7 @@ export default function Panel() {
           {view === 'quick-add' && <TodoView todos={todos} onReload={reload} focusRef={quickAddRef} onDone={() => nav('todos')} />}
           {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
-          {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} mode="course" />}
+          {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} />}
           {view === 'shift' && <ShiftView schedule={shiftSchedule} onReload={reload} />}
           {view === 'settings' && settings && <SettingsView settings={settings} onReload={reload} onChange={setSettings} />}
           {view === 'notifications' && <NotificationsView />}

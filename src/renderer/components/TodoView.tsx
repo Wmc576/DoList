@@ -58,6 +58,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const submit = async () => {
     if (!title.trim()) return;
     let finalTitle = title.trim(), finalDate = dueDate, finalCat = category, finalPri = priority, finalNote = note.trim();
+    let finalRecurrence = recurrence, finalInterval = recurrenceInterval, finalWeekday = recurrenceWeekday;
     if (!editing) {
       const parsed = parseQuickAdd(finalTitle);
       finalTitle = parsed.title;
@@ -65,6 +66,11 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
       if (parsed.category !== '其他' || /#/.test(title)) finalCat = parsed.category;
       if (parsed.priority !== 'normal' || /!/.test(title)) finalPri = parsed.priority;
       if (parsed.note && !finalNote) { finalNote = parsed.note; setNote(parsed.note); }
+      if (parsed.recurrence) {
+        finalRecurrence = parsed.recurrence;
+        if (parsed.recurrenceInterval) finalInterval = parsed.recurrenceInterval;
+        if (parsed.recurrenceWeekday !== undefined) finalWeekday = parsed.recurrenceWeekday;
+      }
     }
     const lines = subtaskText.split(/[\n,，、]+/).map(s => s.trim()).filter(Boolean);
     const oldSubs = editing?.subtasks || [];
@@ -73,9 +79,9 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
       return old ? { ...old } : { id: `${Date.now()}-${i}`, title: s, done: false };
     });
     const repeatFields = {
-      recurrence,
-      recurrenceInterval: recurrence === 'everyNDays' ? Math.max(1, Math.round(recurrenceInterval)) : undefined,
-      recurrenceWeekday: recurrence === 'weekday' ? Math.max(0, Math.min(6, Math.round(recurrenceWeekday))) : undefined,
+      recurrence: finalRecurrence,
+      recurrenceInterval: finalRecurrence === 'everyNDays' ? Math.max(1, Math.round(finalInterval)) : undefined,
+      recurrenceWeekday: finalRecurrence === 'weekday' ? Math.max(0, Math.min(6, Math.round(finalWeekday))) : undefined,
       recurrenceEnd: recurrenceEnd || undefined,
     };
     const todo: Todo = editing

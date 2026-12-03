@@ -18,6 +18,8 @@ describe('preload 打包安全', () => {
     expect(IPC.globalMouse).toBe('global-mouse');
     expect(IPC.setHitRegions).toBe('set-hit-regions');
     expect(IPC.importShiftFile).toBe('import-shift-file');
+    expect(IPC.getShiftSchedule).toBe('get-shift-schedule');
+    expect(IPC.setShiftSchedule).toBe('set-shift-schedule');
     expect(source).toContain("ipcRenderer.on('global-key'");
     expect(source).toContain("ipcRenderer.on('global-mouse'");
   });

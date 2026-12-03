@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { DEFAULT_SCHEDULE } from '../../shared/schedule';
-import type { ScheduleData, ScheduleEntry, ScheduleType } from '../../shared/types';
+import type { ScheduleData, ScheduleEntry } from '../../shared/types';
 import { CalendarIcon, EditIcon, PlusIcon, TrashIcon, UploadIcon } from './Icons';
 import { useI18n } from '../hooks/useI18n';
 
-interface Props { schedule: ScheduleData | null; onReload(): void; mode?: ScheduleType; }
+interface Props { schedule: ScheduleData | null; onReload(): void; }
 
 interface Draft {
   day: number;
@@ -21,11 +21,11 @@ interface Draft {
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-export default function ScheduleView({ schedule, onReload, mode = 'course' }: Props) {
+export default function ScheduleView({ schedule, onReload }: Props) {
   const t = useI18n();
   const [msg, setMsg] = useState('');
   const [draft, setDraft] = useState<Draft | null>(null);
-  const data: ScheduleData = { ...(schedule || DEFAULT_SCHEDULE), type: mode };
+  const data: ScheduleData = { ...(schedule || DEFAULT_SCHEDULE), type: 'course' };
   const periods = data.periods?.length ? data.periods : DEFAULT_SCHEDULE.periods;
   const today = (new Date().getDay() + 6) % 7 + 1;
 
@@ -43,7 +43,7 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
   const importFile = async () => {
     setMsg(t('scheduleImporting'));
     try {
-      const result = await api().importScheduleFile(mode);
+      const result = await api().importScheduleFile();
       if (!result) { setMsg(''); return; }
       setMsg(`已导入 ${result.entries.length} 条${result.type === 'course' ? '课程' : '班次'}`);
       onReload();
@@ -68,26 +68,26 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
       entries: [...data.entries.filter(e => e.id !== entry.id), entry],
       importedAt: Date.now(),
     };
-    await api().setSchedule(next, mode);
+    await api().setSchedule(next);
     setDraft(null); setMsg(t('settingsSaved')); onReload();
   };
 
   const removeEntry = async (entry: ScheduleEntry) => {
     if (!window.confirm(`删除“${entry.title}”？`)) return;
-    await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) }, mode);
+    await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) });
     setMsg('已删除'); onReload();
   };
 
   const clearAll = async () => {
     if (!window.confirm('确定清空当前课表/排班表吗？')) return;
-    await api().setSchedule({ ...data, entries: [] }, mode);
+    await api().setSchedule({ ...data, entries: [] });
     setMsg('已清空'); onReload();
   };
 
   return (
     <>
       <div className="content-header">
-        <h2>{data.name || (mode === 'shift' ? t('shiftSchedule') : t('courseSchedule'))}</h2>
+        <h2>{data.name || t('courseSchedule')}</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => openDraft(today, 1)}><PlusIcon size={14} />{t('add')}</button>
           <button className="btn btn-ghost" onClick={clearAll} disabled={!data.entries.length}>{t('clear')}</button>
@@ -95,6 +95,7 @@ export default function ScheduleView({ schedule, onReload, mode = 'course' }: Pr
         </div>
       </div>
 
+      <div className="setting-desc" style={{ marginBottom: 12 }}>课表按“星期 × 节次”组织，适合课程、会议周期安排；排班表请从左侧独立入口进入。</div>
       {msg && <div className="notice">{msg}</div>}
 
       <div className="card schedule-card">

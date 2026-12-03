@@ -28,7 +28,7 @@ const dict: Record<Locale, Record<string, string>> = {
     petStyle: '桌宠形象', petStyleDesc: '3D 小猫来自开源项目 7paws；玻璃球为内置简约样式', catPet: '7paws 3D 小猫', glassPet: '简约玻璃球',
     petSize: '桌宠大小', petSizeDesc: '64–200px 拖动调节，展开卡片尺寸不受影响', catCoat: '猫咪花色', catSleep: '睡眠等待（分钟）', catIdle: '闲置自由动作', catShowKeyboard: '显示键盘', catShowMouse: '显示鼠标', catFollowKeys: '跟随键盘输入', catLeftHanded: '左手习惯',
     weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '周期计划', workday: '工作日',
-    schedule: '课表 / 排班表', scheduleImport: '一键导入', scheduleImporting: '正在识别课表/排班表…', scheduleImportFailed: '导入失败，请检查文件格式', scheduleImportHint: '支持 Excel / CSV / PDF / 图片 / TXT', courseSchedule: '课程表', shiftSchedule: '排班表', period: '节次', clear: '清空',
+    schedule: '计划表', scheduleImport: '一键导入', scheduleImporting: '正在识别文件…', scheduleImportFailed: '导入失败，请检查文件格式', scheduleImportHint: '支持 Excel / CSV / PDF / 图片 / TXT', courseSchedule: '课表', shiftSchedule: '排班表', period: '节次', clear: '清空',
   },
   'en-US': {
     appTitle: 'Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'Efficiency', settings: 'Settings', notifications: 'Reminders',

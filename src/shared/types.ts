@@ -66,12 +66,27 @@ export interface ScheduleEntry {
   teacher?: string;
   weeks?: string;
   note?: string;
-  /** 排班表：日期 YYYY-MM-DD */
-  date?: string;
-  /** 排班表：成员姓名 */
-  employee?: string;
-  /** 排班表：班次代码，如 早 / 中 / 晚 / 休 */
-  shift?: string;
+}
+
+export interface ShiftEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  date: string;
+  employee: string;
+  shift: string;
+  time?: string;
+  note?: string;
+}
+
+export interface ShiftData {
+  name: string;
+  type: 'shift';
+  members: string[];
+  entries: ShiftEntry[];
+  rawText?: string;
+  sourcePath?: string;
+  importedAt?: number;
+  parserVersion?: number;
 }
 
 export interface ScheduleData {
@@ -175,8 +190,8 @@ export interface ExtractRules {
 
 export const DEFAULT_EXTRACT_RULES: ExtractRules = {
   categories: {
-    '工作': ['方案', '工作', '考试', '监考', '成绩', '教研', '排课'],
-    '学习': ['上课', '课程', '实训', '听课', '评课'],
+    '工作': ['方案', '工作', '会议', '评审', '交付', '汇报', '协作'],
+    '学习': ['学习', '课程', '培训', '阅读', '练习', '复盘'],
     '成员': ['成员', '团队', '小组', '协作'],
     '个人': ['培训', '学习', '个人', '请假', '报销'],
   },

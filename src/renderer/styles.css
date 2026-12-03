@@ -265,7 +265,11 @@ body.widget-wide .widget-root.is-expanded { width: 340px; }
 .schedule-entry-actions button { width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center; background: rgba(var(--primary-rgb), .10); color: var(--primary); }
 
 /* 排班表：成员 × 日期矩阵，与课表视觉区分 */
-.shift-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.shift-toolbar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.shift-summary { display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: var(--muted); margin-bottom: 10px; }
+.shift-members { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.shift-members input { width: 140px; }
+.shift-member-chip { padding: 4px 10px; border-radius: 12px; background: rgba(var(--primary-rgb), .10); color: var(--primary); font-size: 10px; cursor: pointer; }
 .shift-toolbar strong { font-size: 13px; margin: 0 6px; }
 .shift-legend { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
 .shift-legend-item { font-size: 10px; padding: 3px 8px; border-radius: 10px; background: rgba(0,0,0,.05); }

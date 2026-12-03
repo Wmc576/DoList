@@ -3,7 +3,7 @@ import { autoUpdater } from 'electron-updater';
 import { spawn } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
-import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, getSchedule, saveSchedule, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled } from './store';
+import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, getSchedule, saveSchedule, getShiftSchedule, saveShiftSchedule, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled } from './store';
 import { logEvent, getLogPath, telemetry } from './logger';
 import { IPC } from '../shared/ipc';
 import { registerSystemReminders, unregisterSystemReminders, runBackgroundReminder, consumeBackgroundNotifications } from './system-reminder';
@@ -695,22 +695,24 @@ function setupIPC() {
     }
   });
 
-  ipcMain.handle(IPC.getSchedule, (_e, type?: 'course' | 'shift') => getSchedule(type));
-  ipcMain.handle(IPC.setSchedule, (_e, schedule, type?: 'course' | 'shift') => { saveSchedule(schedule, type); return schedule; });
-  ipcMain.handle(IPC.importScheduleFile, async (_e, type?: 'course' | 'shift') => {
+  ipcMain.handle(IPC.getSchedule, () => getSchedule());
+  ipcMain.handle(IPC.setSchedule, (_e, schedule) => { saveSchedule(schedule); return schedule; });
+  ipcMain.handle(IPC.getShiftSchedule, () => getShiftSchedule());
+  ipcMain.handle(IPC.setShiftSchedule, (_e, schedule) => { saveShiftSchedule(schedule); return schedule; });
+  ipcMain.handle(IPC.importScheduleFile, async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       filters: [
-        { name: '课表 / 排班表', extensions: ['xlsx', 'xls', 'csv', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'bmp', 'webp'] },
+        { name: '课表文件', extensions: ['xlsx', 'xls', 'csv', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'bmp', 'webp'] },
       ],
     });
     if (result.canceled || !result.filePaths[0]) return null;
     try {
       const { text, hint } = await readScheduleSource(result.filePaths[0]);
-      const schedule = parseScheduleText(text, hint || type);
-      schedule.type = type || schedule.type || 'course';
+      const schedule = parseScheduleText(text, hint);
+      schedule.type = 'course';
       schedule.sourcePath = result.filePaths[0];
-      saveSchedule(schedule, schedule.type);
+      saveSchedule(schedule);
       return schedule;
     } catch (e: any) {
       throw new Error(`课表/排班表导入失败：${e?.message || '未知错误'}`);
@@ -727,7 +729,7 @@ function setupIPC() {
       const { text } = await readScheduleSource(result.filePaths[0]);
       const schedule = parseShiftText(text);
       schedule.sourcePath = result.filePaths[0];
-      saveSchedule(schedule, 'shift');
+      saveShiftSchedule(schedule);
       return schedule;
     } catch (e: any) {
       throw new Error(`排班表导入失败：${e?.message || '未知错误'}`);

@@ -41,6 +41,10 @@ describe('自然语言速记', () => {
     expect(r.title).toContain('阶段测评成绩');
     expect(r.note).toBe('下午');
   });
+  it('识别自然语言重复规则', () => {
+    expect(parseQuickAdd('每3天提交进度', NOW)).toMatchObject({ recurrence: 'everyNDays', recurrenceInterval: 3 });
+    expect(parseQuickAdd('每周五复盘', NOW)).toMatchObject({ recurrence: 'weekday', recurrenceWeekday: 5 });
+  });
 });
 
 describe('批量导入', () => {
@@ -167,7 +171,8 @@ describe('文本归一化与 AI 校验', () => {
     expect(shift.type).toBe('shift');
     expect(shift.entries).toHaveLength(6);
     expect(shift.entries[0]).toMatchObject({ date: '2026-12-01', employee: '张三', shift: '早班' });
-    expect(shift.periods).toEqual(['张三', '李四']);
+    expect(shift.members).toEqual(['张三', '李四']);
+    expect('period' in shift.entries[0]).toBe(false);
   });
 });
 

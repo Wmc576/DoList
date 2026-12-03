@@ -18,6 +18,8 @@ export const IPC = {
   getSchedule: 'get-schedule',
   setSchedule: 'set-schedule',
   importScheduleFile: 'import-schedule-file',
+  getShiftSchedule: 'get-shift-schedule',
+  setShiftSchedule: 'set-shift-schedule',
   importShiftFile: 'import-shift-file',
   getNotifications: 'get-notifications',
   clearNotifications: 'clear-notifications',
@@ -80,9 +82,11 @@ export interface IpcInvokeMap {
   'get-week-info': { args: []; result: any };
   'set-calendar': { args: [CalendarData]; result: CalendarData };
   'update-calendar-week': { args: [any]; result: CalendarData };
-  'get-schedule': { args: [('course' | 'shift')?]; result: any };
-  'set-schedule': { args: [any, ('course' | 'shift')?]; result: any };
-  'import-schedule-file': { args: [('course' | 'shift')?]; result: any };
+  'get-schedule': { args: []; result: any };
+  'set-schedule': { args: [any]; result: any };
+  'import-schedule-file': { args: []; result: any };
+  'get-shift-schedule': { args: []; result: any };
+  'set-shift-schedule': { args: [any]; result: any };
   'import-shift-file': { args: []; result: any };
   'get-notifications': { args: []; result: NotificationRecord[] };
   'clear-notifications': { args: []; result: boolean };
