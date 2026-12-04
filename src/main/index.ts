@@ -37,6 +37,7 @@ let shotResolve: ((dataUrl: string | null) => void) | null = null;
 let shotOpenPanel = true;
 let shotPanelWasVisible = false;
 let bubbleWindow: BrowserWindow | null = null;
+let shotCommitting = false;
 let shotRealtime = false;
 let shotDisplay: Electron.Display | null = null;
 let shotImage: any = null;
@@ -258,41 +259,50 @@ async function startScreenshot(openPanelOnCommit = true): Promise<string | null>
 
   return new Promise<string | null>((resolve) => {
     shotResolve = resolve;
-    (async () => {
-      try {
-        shotImage = shotRealtime ? null : await captureDisplay(display);
-        if (!shotRealtime && (!shotImage || shotImage.isEmpty())) throw new Error('无法获取屏幕画面');
-        const preview = shotImage ? shotImage.toDataURL() : '';
-        shotWindow = new BrowserWindow({
-          x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-          frame: false, fullscreen: true, alwaysOnTop: true, skipTaskbar: true, show: false,
-          webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
-        });
-        shotWindow.loadURL(rendererUrl('screenshot'));
-        shotWindow.once('ready-to-show', () => {
-          shotWindow?.show();
-          shotWindow?.webContents.send(IPC.shotImage, preview);
-          shotWindow?.webContents.send(IPC.shotRealtime, shotRealtime);
-        });
-        shotWindow.on('closed', () => {
-          shotWindow = null; shotImage = null;
-          if (shotPanelWasVisible && panelWindow && !panelWindow.isDestroyed()) panelWindow.show();
-          shotPanelWasVisible = false;
-          if (shotResolve) { const r = shotResolve; shotResolve = null; r(null); }
-        });
-      } catch {
+    shotCommitting = false;
+    try {
+      shotWindow = new BrowserWindow({
+        x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
+        frame: false, fullscreen: true, alwaysOnTop: true, skipTaskbar: true, show: false,
+        webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+      });
+      const win = shotWindow;
+      shotWindow.loadURL(rendererUrl('screenshot'));
+      shotWindow.once('ready-to-show', () => {
+        // 先显示截图层，再后台抓屏，显著缩短“点击到可框选”的等待
+        win.show();
+        win.webContents.send(IPC.shotRealtime, shotRealtime);
+        if (!shotRealtime) {
+          void (async () => {
+            try {
+              shotImage = await captureDisplay(display);
+              if (shotWindow !== win || win.isDestroyed() || !shotImage || shotImage.isEmpty()) return;
+              win.webContents.send(IPC.shotImage, shotImage.toDataURL());
+            } catch {
+              if (shotWindow === win && !win.isDestroyed()) win.close();
+            }
+          })();
+        }
+      });
+      shotWindow.on('closed', () => {
+        shotWindow = null; shotImage = null; shotCommitting = false;
         if (shotPanelWasVisible && panelWindow && !panelWindow.isDestroyed()) panelWindow.show();
         shotPanelWasVisible = false;
         if (shotResolve) { const r = shotResolve; shotResolve = null; r(null); }
-        if (shotWindow && !shotWindow.isDestroyed()) shotWindow.close();
-      }
-    })();
+      });
+    } catch {
+      if (shotPanelWasVisible && panelWindow && !panelWindow.isDestroyed()) panelWindow.show();
+      shotPanelWasVisible = false;
+      if (shotResolve) { const r = shotResolve; shotResolve = null; r(null); }
+      if (shotWindow && !shotWindow.isDestroyed()) shotWindow.close();
+    }
   });
 }
 
 async function commitShot(rect: { x: number; y: number; width: number; height: number }) {
   const win = shotWindow;
-  if (!win || win.isDestroyed()) return;
+  if (!win || win.isDestroyed() || shotCommitting) return;
+  shotCommitting = true;
   let image = shotImage;
   if (shotRealtime) {
     win.hide();
@@ -741,7 +751,7 @@ function setupIPC() {
     app.setLoginItemSettings({ openAtLogin: false });
 
     if (!app.isPackaged) {
-      dialog.showMessageBox({ type: 'info', message: '开发模式下不会卸载软件本体，仅清理提醒任务。' });
+      dialog.showMessageBox({ type: 'info', title: '待办提醒', message: '开发模式下不会卸载软件本体，仅清理提醒任务。' });
       return true;
     }
 

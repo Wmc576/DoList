@@ -4,8 +4,9 @@ import { DEFAULT_SCHEDULE } from '../../shared/schedule';
 import type { ScheduleData, ScheduleEntry } from '../../shared/types';
 import { CalendarIcon, EditIcon, PlusIcon, TrashIcon, UploadIcon } from './Icons';
 import { useI18n } from '../hooks/useI18n';
+import ConfirmDialog from './ConfirmDialog';
 
-interface Props { schedule: ScheduleData | null; onReload(): void; }
+interface Props { schedule: ScheduleData | null; onReload(): void; inSemester?: boolean; }
 
 interface Draft {
   day: number;
@@ -21,13 +22,15 @@ interface Draft {
 
 const WEEKDAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日'];
 
-export default function ScheduleView({ schedule, onReload }: Props) {
+export default function ScheduleView({ schedule, onReload, inSemester = true }: Props) {
   const t = useI18n();
   const [msg, setMsg] = useState('');
+  const [confirm, setConfirm] = useState<{ title: string; message: string; danger?: boolean; confirmText?: string; run: () => Promise<void> } | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const data: ScheduleData = { ...(schedule || DEFAULT_SCHEDULE), type: 'course' };
   const periods = data.periods?.length ? data.periods : DEFAULT_SCHEDULE.periods;
-  const today = (new Date().getDay() + 6) % 7 + 1;
+  // 只有在学期周内才高亮当天，避免非当前周仍固定显示周五高亮
+  const today = inSemester ? (new Date().getDay() + 6) % 7 + 1 : 0;
 
   const entriesAt = (day: number, period: number) =>
     data.entries.filter(e => e.day === day && e.period === period);
@@ -72,16 +75,29 @@ export default function ScheduleView({ schedule, onReload }: Props) {
     setDraft(null); setMsg(t('settingsSaved')); onReload();
   };
 
-  const removeEntry = async (entry: ScheduleEntry) => {
-    if (!window.confirm(`删除“${entry.title}”？`)) return;
-    await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) });
-    setMsg('已删除'); onReload();
+  const removeEntry = (entry: ScheduleEntry) => {
+    setConfirm({
+      title: '删除这条课程？',
+      message: `“${entry.title}”将从当前课表中移除，此操作不可撤销。`,
+      danger: true,
+      run: async () => {
+        await api().setSchedule({ ...data, entries: data.entries.filter(e => e.id !== entry.id) });
+        setMsg('已删除'); onReload();
+      },
+    });
   };
 
-  const clearAll = async () => {
-    if (!window.confirm('确定清空当前课表/排班表吗？')) return;
-    await api().setSchedule({ ...data, entries: [] });
-    setMsg('已清空'); onReload();
+  const clearAll = () => {
+    setConfirm({
+      title: '清空当前课表？',
+      message: '将移除当前课表中的全部课程，排班表不受影响。此操作不可撤销。',
+      danger: true,
+      confirmText: '清空课表',
+      run: async () => {
+        await api().setSchedule({ ...data, entries: [] });
+        setMsg('已清空'); onReload();
+      },
+    });
   };
 
   return (
@@ -151,6 +167,16 @@ export default function ScheduleView({ schedule, onReload }: Props) {
             </div>
           </div>
         </div>
+      )}
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.title}
+          message={confirm.message}
+          danger={confirm.danger}
+          confirmText={confirm.confirmText}
+          onCancel={() => setConfirm(null)}
+          onConfirm={async () => { const run = confirm.run; setConfirm(null); await run(); }}
+        />
       )}
     </>
   );

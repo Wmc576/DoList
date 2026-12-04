@@ -19,6 +19,7 @@ export default function Panel() {
   const [todos, setTodos] = useState<Todo[]>([]);
   const [settings, setSettings] = useState<Settings | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
+  const [weekInfo, setWeekInfo] = useState<{ inSemester: boolean; week: { week: number } } | null>(null);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const [shiftSchedule, setShiftSchedule] = useState<ShiftData | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
@@ -26,8 +27,8 @@ export default function Panel() {
   const [hoverPill, setHoverPill] = useState({ top: 0, height: 42, visible: false, danger: false });
 
   const reload = async () => {
-    const [t, s, c, sch, shift] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule(), api().getShiftSchedule()]);
-    setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch); setShiftSchedule(shift);
+    const [t, s, c, sch, shift, week] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule(), api().getShiftSchedule(), api().getWeekInfo()]);
+    setTodos(t); setSettings(s); setCalendar(c); setSchedule(sch); setShiftSchedule(shift); setWeekInfo(week);
   };
 
   const moveHoverPill = (e: ReactMouseEvent<HTMLButtonElement>, danger = false) => {
@@ -124,7 +125,7 @@ export default function Panel() {
           {view === 'quick-add' && <TodoView todos={todos} onReload={reload} focusRef={quickAddRef} onDone={() => nav('todos')} />}
           {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
-          {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} />}
+          {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} inSemester={weekInfo?.inSemester !== false} />}
           {view === 'shift' && <ShiftView schedule={shiftSchedule} onReload={reload} />}
           {view === 'settings' && settings && <SettingsView settings={settings} onReload={reload} onChange={setSettings} />}
           {view === 'notifications' && <NotificationsView />}

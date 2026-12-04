@@ -505,13 +505,24 @@ export default function Widget() {
           {urgentCount > 0 && <span className="widget-urgent">紧急 {urgentCount}</span>}
         </div>
 
-        {scanImage && (
-          <div className="widget-scan-preview">
-            <img src={scanImage} alt="本次截图预览" />
-            {scanNotice && <span>{scanNotice}</span>}
+        {scanResults && (
+          <div className="widget-scan-results">
+            <div className="widget-sub-title">{scanNotice || '识别结果'}</div>
+            {scanResults.map((item, i) => (
+              <label key={i} className="scan-item">
+                <input type="checkbox" checked={item.selected}
+                  onChange={e => setScanResults(rs => rs ? rs.map((r, j) => j === i ? { ...r, selected: e.target.checked } : r) : rs)} />
+                <span>{item.title}</span>
+                <small>{item.dueDate || '无日期'}</small>
+              </label>
+            ))}
+            <div className="widget-scan-actions">
+              <button className="btn btn-primary" onClick={saveScan}>保存</button>
+              <button className="btn btn-ghost" onClick={() => { setScanResults(null); setScanImage(null); setScanNotice(''); api().setWidgetExpanded(false); }}>取消</button>
+            </div>
           </div>
         )}
-        {todayPlan.length > 0 && !scanImage && (
+        {todayPlan.length > 0 && !scanResults && (
           <div className="widget-plan">
             <div className="widget-plan-title">今日安排</div>
             {todayPlan.slice(0, 5).map(item => (

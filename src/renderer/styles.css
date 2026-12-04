@@ -107,9 +107,11 @@ body.widget-wide .widget-root.is-expanded { width: 340px; }
   transform: rotate(45deg); border-radius: 0 0 4px 0;
 }
 @keyframes bubble-in { to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
-.widget-scan-preview { margin: 8px 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.7); }
-.widget-scan-preview img { display: block; width: 100%; max-height: 180px; object-fit: contain; }
-.widget-scan-preview span { display: block; padding: 6px 10px; font-size: 10px; color: var(--muted); }
+.widget-scan-results { margin: 8px 0; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.72); border: 1px solid rgba(255,255,255,.9); }
+.widget-scan-results .scan-item { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 11px; border-bottom: 1px dashed var(--border); }
+.widget-scan-results .scan-item span { flex: 1; }
+.widget-scan-results .scan-item small { color: var(--muted); }
+.widget-scan-results .widget-scan-actions { display: flex; gap: 8px; margin-top: 8px; }
 .widget-plan { margin: 8px 0; }
 .widget-plan-title { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
 .widget-plan-row { display: flex; gap: 8px; font-size: 11px; padding: 3px 0; border-bottom: 1px dashed var(--border); }
@@ -268,7 +270,7 @@ body.widget-wide .widget-root.is-expanded { width: 340px; }
 .widget-actions button:active { transform: scale(.96); }
 .widget-actions .scan-btn { background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; box-shadow: 0 5px 14px rgba(var(--primary-rgb), .28); }
 .widget-actions .btn-primary:not(.scan-btn) { background: rgba(var(--primary-rgb), .12); color: var(--primary); }
-.widget-footer { background: var(--card-surface); border-top: 1px solid rgba(255,255,255,.55); padding: 7px 12px; display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); -webkit-app-region: drag; min-height: 30px; }
+.widget-footer { background: transparent; border-top: 1px solid rgba(var(--primary-rgb), .08); padding: 7px 12px; display: flex; align-items: center; gap: 8px; font-size: 10px; color: var(--muted); -webkit-app-region: drag; min-height: 30px; }
 .widget-footer > span:first-child { display: flex; align-items: center; gap: 4px; }
 .widget-credit { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 7px; cursor: pointer; color: var(--muted); -webkit-app-region: no-drag; transition: background .16s ease, color .16s ease; }
 .widget-credit:hover { background: rgba(var(--primary-rgb), .10); color: var(--primary); }
@@ -415,6 +417,24 @@ body.panel { background: transparent; }
 
 @keyframes panelIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
+/* Apple 风格确认弹窗：柔和背景、圆角卡片与弹性出现 */
+.confirm-mask { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: rgba(20,24,32,.24); backdrop-filter: blur(10px) saturate(140%); animation: confirm-fade .18s ease both; }
+.confirm-card {
+  width: min(360px, calc(100vw - 40px)); padding: 26px 24px 20px; border-radius: 22px; text-align: center;
+  background: linear-gradient(160deg, rgba(255,255,255,.98), rgba(255,244,235,.96));
+  border: 1px solid rgba(255,255,255,.9); box-shadow: 0 24px 70px rgba(20,30,50,.22), inset 0 1px 0 #fff;
+  animation: confirm-pop .32s cubic-bezier(.2,.9,.25,1.15) both;
+}
+@keyframes confirm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes confirm-pop { from { opacity: 0; transform: translateY(12px) scale(.94); } to { opacity: 1; transform: none; } }
+.confirm-icon { width: 42px; height: 42px; margin: 0 auto 12px; border-radius: 14px; display: grid; place-items: center; background: linear-gradient(135deg, var(--primary), var(--primary-dark)); color: #fff; font-size: 20px; font-weight: 700; box-shadow: 0 8px 20px rgba(var(--primary-rgb), .26); }
+.confirm-card.danger .confirm-icon { background: linear-gradient(135deg, #ef6b5f, #d93025); box-shadow: 0 8px 20px rgba(217,48,37,.24); }
+.confirm-card h3 { margin: 0 0 8px; font-size: 16px; }
+.confirm-card p { margin: 0 0 20px; font-size: 12px; line-height: 1.6; color: var(--muted); }
+.confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.confirm-actions .btn { min-height: 38px; }
+.btn-danger { background: linear-gradient(135deg, #ef6b5f, #d93025); color: #fff; border-color: transparent; }
+
 /* Apple 风格下拉：圆角、细描边、柔和阴影与过渡反馈 */
 select {
   appearance: none; -webkit-appearance: none;
@@ -509,6 +529,8 @@ select option { background: #fff; color: var(--text); border-radius: 10px; paddi
 .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--border); gap: 16px; }
 .setting-row:last-child { border-bottom: none; }
 .setting-label { font-size: 12px; font-weight: 600; }
+.setting-hint { font-size: 10px; color: var(--muted); margin-top: 3px; line-height: 1.5; }
+
 /* 辅助说明只面向辅助技术，不再占据视觉空间：结构本身即表达含义 */
 .setting-desc {
   position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px;
@@ -584,6 +606,7 @@ body.widget.idle .widget { backdrop-filter: blur(8px) saturate(120%); }
 .shot-box { position: absolute; border: 1px solid rgba(255,255,255,.95); box-shadow: 0 0 0 9999px rgba(12,20,36,.42), 0 6px 24px rgba(0,0,0,.3); background: rgba(255,255,255,.06); }
 .shot-size { position: absolute; top: -24px; left: 0; background: rgba(20,28,44,.85); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 5px; }
 .shot-tip { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: rgba(20,28,44,.88); color: #fff; font-size: 12px; padding: 8px 14px; border-radius: 8px; }
+.shot-loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 20px; border-radius: 16px; background: rgba(20,28,44,.82); color: #fff; font-size: 13px; backdrop-filter: blur(8px); }
 .shot-tools { position: absolute; display: flex; gap: 6px; padding: 5px; background: rgba(255,255,255,.96); border-radius: 9px; box-shadow: 0 8px 24px rgba(0,0,0,.22); }
 .shot-tools button { width: 30px; height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: #445; }
 .shot-tools .ok { background: var(--primary); color: #fff; }

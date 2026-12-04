@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { api } from '../api';
 import type { ShiftData, ShiftEntry } from '../../shared/types';
 import { ChevronLeft, ChevronRight, DownloadIcon, PlusIcon, UploadIcon } from './Icons';
+import ConfirmDialog from './ConfirmDialog';
 
 interface Props { schedule: ShiftData | null; onReload(): void; }
 
@@ -17,6 +18,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
   const today = new Date();
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [msg, setMsg] = useState('');
+  const [confirmMember, setConfirmMember] = useState<string | null>(null);
   const [memberName, setMemberName] = useState('');
   const [draft, setDraft] = useState<ShiftEntry | null>(null);
   const [bulk, setBulk] = useState({ employee: '', from: iso(today.getFullYear(), today.getMonth(), 1), to: iso(today.getFullYear(), today.getMonth(), 7), shift: '早班', time: '' });
@@ -54,8 +56,9 @@ export default function ShiftView({ schedule, onReload }: Props) {
   };
 
   const removeMember = async (name: string) => {
-    if (!window.confirm(`移除成员“${name}”及其排班？`)) return;
     await save({ ...data, members: members.filter(m => m !== name), entries: data.entries.filter(e => e.employee !== name) });
+    setConfirmMember(null);
+    setMsg(`已移除成员 ${name}`);
   };
 
   const openDraft = (date: string, employee: string) => {
@@ -136,7 +139,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
         <div className="shift-members">
           <input value={memberName} placeholder="新增成员姓名" onChange={e => setMemberName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMember()} />
           <button className="btn btn-ghost" onClick={addMember}><PlusIcon size={13} />添加成员</button>
-          {members.map(m => <span key={m} className="shift-member-chip soft-hover" onClick={() => removeMember(m)} title="点击移除成员">{m}</span>)}
+          {members.map(m => <span key={m} className="shift-member-chip soft-hover" onClick={() => setConfirmMember(m)} title="点击移除成员">{m}</span>)}
         </div>
 
         <div className="shift-scroll">
@@ -187,6 +190,16 @@ export default function ShiftView({ schedule, onReload }: Props) {
             <button className="btn btn-ghost" onClick={() => setDraft(null)}>取消</button>
           </div>
         </div>
+      )}
+      {confirmMember && (
+        <ConfirmDialog
+          title="移除成员？"
+          message={`将移除“${confirmMember}”及其全部排班，此操作不可撤销。`}
+          danger
+          confirmText="移除"
+          onCancel={() => setConfirmMember(null)}
+          onConfirm={() => removeMember(confirmMember)}
+        />
       )}
     </>
   );

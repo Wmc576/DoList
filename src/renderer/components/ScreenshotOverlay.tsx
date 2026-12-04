@@ -59,6 +59,7 @@ export default function ScreenshotOverlay() {
   return (
     <div className="shot-mask" onMouseDown={onDown} onMouseMove={onMove} onMouseUp={onUp}>
       {preview && <img className="shot-preview" src={preview} alt="" draggable={false} />}
+      {!preview && !realtime && <div className="shot-loading">正在准备画面…</div>}
       <div className="shot-tip"><MonitorIcon size={14} style={{ display: 'inline-block', verticalAlign: '-2px', marginRight: 6 }} />拖动框选要识别的区域 · 回车确认 · Esc 取消{realtime ? ' · 实时画面' : ''}</div>
       {r && (
         <>
