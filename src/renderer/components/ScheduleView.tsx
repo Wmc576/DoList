@@ -125,14 +125,14 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
         </div>
         <div className="schedule-grid">
           <div className="schedule-head schedule-period">{t('period')}</div>
-          {WEEKDAYS.map((d, i) => <div key={d} className={`schedule-head ${i + 1 === today ? 'today' : ''}`}>{d}{i + 1 === today && <span className="today-badge">今天</span>}</div>)}
+          {WEEKDAYS.map((d, i) => <div key={d} className={`schedule-head ${i + 1 === today ? 'today' : ''}`}>{d}</div>)}
           {periods.map((label, row) => [
             <div key={`p-${row}`} className="schedule-period">{label}</div>,
             ...WEEKDAYS.map((_, col) => {
               const day = col + 1;
               const entries = entriesAt(day, row + 1);
               return (
-                <div key={`c-${row}-${day}`} className="schedule-cell">
+                <div key={`c-${row}-${day}`} className={`schedule-cell ${day === today ? 'today' : ''}`}>
                   {entries.map(entry => (
                     <div key={entry.id} className="schedule-entry" onClick={() => openDraft(day, row + 1, entry)}>
                       <div className="schedule-entry-title">{entry.title}</div>

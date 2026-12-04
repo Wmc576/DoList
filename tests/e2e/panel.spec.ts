@@ -38,6 +38,7 @@ test('panel renders navigation and today focus', async ({ page }) => {
   await expect(page.getByRole('button', { name: '月视图' })).toBeVisible();
   await page.getByRole('button', { name: '月视图' }).click();
   await expect(page.locator('.cal-day').nth(7)).toBeVisible();
+  await expect(page.locator('.cal-day-caption').first()).toBeVisible();
   await expect(page.locator('.cal-head h3')).toContainText(new Date().getMonth() + 1 + ' 月');
   await page.getByRole('button', { name: '周视图' }).click();
   await page.locator('.nav-item').filter({ hasText: '课表' }).click();

@@ -3,6 +3,7 @@ import { api } from '../api';
 import type { CalendarData, Todo } from '../../shared/types';
 import { CheckIcon, ChevronLeft, ChevronRight } from './Icons';
 import { useI18n } from '../hooks/useI18n';
+import { calendarDayInfo } from '../../shared/calendar-day';
 
 interface WeekInfo {
   week: { week: number; startDate: string; endDate: string; note: string };
@@ -120,10 +121,13 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
                 const key = dateKey(d);
                 const outside = d.getMonth() !== monthStart.getMonth();
                 const count = todos.filter(t => !t.done && t.dueDate === key).length;
+                const info = calendarDayInfo(d);
                 return (
-                  <button className={`cal-day soft-hover ${outside ? 'outside' : ''} ${key === dateKey(today) ? 'today' : ''} ${key === activeDate ? 'selected' : ''}`} key={key}
-                    onClick={() => setSelectedDate(key)} title={`${key}${count ? ` · ${count} 项待办` : ''}`}>
-                    {d.getDate()}{count > 0 && <span className="cal-dot">{count}</span>}
+                  <button className={`cal-day soft-hover ${outside ? 'outside' : ''} ${key === dateKey(today) ? 'today' : ''} ${key === activeDate ? 'selected' : ''} ${info.holiday ? 'holiday' : ''}`} key={key}
+                    onClick={() => setSelectedDate(key)} title={`${key}${info.festival || info.term ? ` · ${info.festival || info.term}` : ''}${info.holiday ? ' · 法定假日' : ''}${count ? ` · ${count} 项待办` : ''}`}>
+                    <span className="cal-day-num">{d.getDate()}</span>
+                    <span className="cal-day-caption">{info.caption}</span>
+                    {count > 0 && <span className="cal-dot">{count}</span>}
                   </button>
                 );
               })}

@@ -11,6 +11,7 @@ import { validateExtractedTodos, chunkText } from '../src/main/ai-service';
 import { postProcessOcr } from '../src/main/ocr-service';
 import { parseTodosPipeline, fuseTodos } from '../src/shared/nlp-pipeline';
 import { parseShiftText } from '../src/shared/shift-schedule';
+import { calendarDayInfo } from '../src/shared/calendar-day';
 import fixtures from './fixtures/notices.json';
 
 const NOW = new Date(2026, 11, 1); // 2026-12-01 周二
@@ -164,6 +165,14 @@ describe('文本归一化与 AI 校验', () => {
     const local = extractTodosLocally('周五前提交方案。');
     const ai = [{ ...local[0], source: 'ai' as const, confidence: 0.95 }];
     expect(fuseTodos(ai, local).length).toBe(1);
+  });
+
+  it('日历格显示农历、节日与法定假日', () => {
+    expect(calendarDayInfo(new Date(2026, 11, 4)).caption).toBe('廿六');
+    expect(calendarDayInfo(new Date(2026, 1, 17)).caption).toBe('春节');
+    expect(calendarDayInfo(new Date(2026, 9, 1)).caption).toBe('国庆节');
+    expect(calendarDayInfo(new Date(2026, 9, 2)).caption).toBe('休');
+    expect(calendarDayInfo(new Date(2026, 3, 5)).caption).toBe('清明');
   });
 
   it('排班表按日期列解析为独立数据', () => {
