@@ -89,6 +89,33 @@ body.widget-wide .widget-root.is-expanded { width: 340px; }
   cursor: grab;
 }
 .pet-cat:active { cursor: grabbing; }
+/* 小猫头顶的风格化提示气泡：圆角、渐变、尾巴与弹性过渡 */
+.cat-bubble {
+  position: fixed; top: 72px; left: 50%; z-index: 8;
+  transform: translate(-50%, 8px) scale(.94); opacity: 0;
+  max-width: min(320px, 80vw); padding: 10px 14px;
+  border-radius: 16px 16px 16px 5px;
+  background: linear-gradient(135deg, rgba(255,255,255,.98), rgba(var(--primary-rgb), .12));
+  border: 1px solid rgba(255,255,255,.9); box-shadow: 0 10px 30px rgba(30,50,90,.16), inset 0 1px 0 #fff;
+  color: var(--text); font-size: 12px; line-height: 1.5; text-align: left;
+  animation: bubble-in .34s cubic-bezier(.2,.9,.25,1.2) forwards;
+  pointer-events: none;
+}
+.cat-bubble::before {
+  content: ''; position: absolute; left: 14px; bottom: -7px; width: 14px; height: 14px;
+  background: inherit; border-right: 1px solid rgba(255,255,255,.9); border-bottom: 1px solid rgba(255,255,255,.9);
+  transform: rotate(45deg); border-radius: 0 0 4px 0;
+}
+@keyframes bubble-in { to { transform: translate(-50%, 0) scale(1); opacity: 1; } }
+.widget-scan-preview { margin: 8px 0; border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.7); }
+.widget-scan-preview img { display: block; width: 100%; max-height: 180px; object-fit: contain; }
+.widget-scan-preview span { display: block; padding: 6px 10px; font-size: 10px; color: var(--muted); }
+.widget-plan { margin: 8px 0; }
+.widget-plan-title { font-size: 10px; color: var(--muted); margin-bottom: 4px; }
+.widget-plan-row { display: flex; gap: 8px; font-size: 11px; padding: 3px 0; border-bottom: 1px dashed var(--border); }
+.widget-plan-row span { color: var(--primary); min-width: 42px; }
+.widget-plan-row b { font-weight: 500; }
+
 /* 卡片收拢过渡期间强制隐藏小猫，避免窗口尺寸切换时闪一帧 */
 .widget-root.is-collapsing .pet { opacity: 0 !important; visibility: hidden !important; }
 .pet-cat:focus,

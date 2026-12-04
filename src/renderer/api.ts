@@ -59,6 +59,7 @@ export interface ElectronAPI {
   onWidgetOpacity(cb: (v: number) => void): void;
   onSettingsChanged(cb: (s: Settings) => void): void;
   onWidgetExpanded(cb: (state: { expanded: boolean; offsetX: number; offsetY: number }) => void): void;
+  onCatBubble(cb: (text: string) => void): () => void;
   setHitRegions(regions: { x: number; y: number; width: number; height: number }[]): void;
   onGlobalKey(cb: (event: { type: 'keydown' | 'keyup'; code: string }) => void): () => void;
   onGlobalMouse(cb: (event: {

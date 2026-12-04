@@ -19,7 +19,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
   const [msg, setMsg] = useState('');
   const [memberName, setMemberName] = useState('');
   const [draft, setDraft] = useState<ShiftEntry | null>(null);
-  const [bulk, setBulk] = useState({ employee: '', from: iso(today.getFullYear(), today.getMonth(), 1), to: iso(today.getFullYear(), today.getMonth(), 7), shift: '早班' });
+  const [bulk, setBulk] = useState({ employee: '', from: iso(today.getFullYear(), today.getMonth(), 1), to: iso(today.getFullYear(), today.getMonth(), 7), shift: '早班', time: '' });
 
   const data: ShiftData = schedule || { name: '我的排班表', type: 'shift', members: [], entries: [] };
   const monthKey = `${cursor.year}-${String(cursor.month + 1).padStart(2, '0')}`;
@@ -78,7 +78,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
     for (let d = new Date(from); d <= to; d.setDate(d.getDate() + 1)) {
       const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       const i = entries.findIndex(e => e.date === date && e.employee === bulk.employee);
-      const item: ShiftEntry = { id: `shift-${Date.now()}-${i}`, date, employee: bulk.employee, shift: bulk.shift.trim() };
+      const item: ShiftEntry = { id: `shift-${Date.now()}-${i}`, date, employee: bulk.employee, shift: bulk.shift.trim(), time: bulk.time.trim() || undefined };
       if (i >= 0) entries[i] = item; else entries.push(item);
     }
     await save({ ...data, entries });
@@ -167,6 +167,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
           <div className="form-group"><label>开始</label><input type="date" value={bulk.from} onChange={e => setBulk({ ...bulk, from: e.target.value })} /></div>
           <div className="form-group"><label>结束</label><input type="date" value={bulk.to} onChange={e => setBulk({ ...bulk, to: e.target.value })} /></div>
           <div className="form-group"><label>班次</label><input value={bulk.shift} onChange={e => setBulk({ ...bulk, shift: e.target.value })} /></div>
+          <div className="form-group"><label>时间点</label><input value={bulk.time} placeholder="09:00-18:00" onChange={e => setBulk({ ...bulk, time: e.target.value })} /></div>
         </div>
         <button className="btn btn-primary" onClick={bulkFill}>填充</button>
       </div>

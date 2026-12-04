@@ -32,8 +32,6 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
       try {
         const saved = await api().setSettings(settingsRef.current);
         onChange(saved);
-        setMsg('设置已自动保存');
-        window.setTimeout(() => setMsg(''), 1200);
       } catch {
         setMsg('设置保存失败，请重试');
       } finally {

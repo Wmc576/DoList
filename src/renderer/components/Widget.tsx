@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { api } from '../api';
 import {
   BACKGROUND_STYLES, CAT_SHAPE_PARAMS, WIDGET_THEMES, daysLeft, formatDueLabel,
-  type BackgroundStyle, type ExtractedTodo, type Settings, type Todo,
+  type BackgroundStyle, type ExtractedTodo, type ScheduleData, type Settings, type ShiftData, type Todo,
 } from '../../shared/types';
 import {
   CalendarIcon, CheckIcon, ChevronDown, CircleCheckIcon, FlagIcon, GithubIcon, GripIcon,
@@ -63,6 +63,9 @@ export default function Widget() {
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
   const [scanResults, setScanResults] = useState<(ExtractedTodo & { selected: boolean })[] | null>(null);
+  const [scanImage, setScanImage] = useState<string | null>(null);
+  const [schedule, setSchedule] = useState<ScheduleData | null>(null);
+  const [shiftSchedule, setShiftSchedule] = useState<ShiftData | null>(null);
   const [showUndo, setShowUndo] = useState(false);
   const [scanDockOpen, setScanDockOpen] = useState(false);
   const [petExpanded, setPetExpanded] = useState(false);
@@ -101,8 +104,12 @@ export default function Widget() {
   });
 
   const load = async () => {
-    const [t, w, s, p] = await Promise.all([api().getTodos(), api().getWeekInfo(), api().getSettings(), api().getWidgetPosition()]);
+    const [t, w, s, p, sch, shift] = await Promise.all([
+      api().getTodos(), api().getWeekInfo(), api().getSettings(), api().getWidgetPosition(),
+      api().getSchedule().catch(() => null), api().getShiftSchedule().catch(() => null),
+    ]);
     setTodos(t); setWeekInfo(w); setSettings(s); setWidgetMode(s.widgetMode || 'pet');
+    setSchedule(sch); setShiftSchedule(shift);
     widgetPosRef.current = p;
   };
 
@@ -300,6 +307,13 @@ export default function Widget() {
   const visible = (poolPinned.length ? poolPinned : visiblePool).slice(0, 8);
   const visibleLabel = todayTodos.length ? '今日待办' : upcomingTodos.length ? '接下来的待办' : '待办事项';
   const urgentCount = visible.filter(t => statusOf(t) !== 'normal').length;
+  const todayWeekday = (now.getDay() + 6) % 7 + 1;
+  const todayCourses = (schedule?.entries || []).filter(e => e.day === todayWeekday);
+  const todayShifts = (shiftSchedule?.entries || []).filter(e => e.date === todayStr);
+  const todayPlan = [
+    ...todayCourses.map(e => ({ id: e.id, text: e.title, time: e.time || '' })),
+    ...todayShifts.map(e => ({ id: e.id, text: `${e.employee} · ${e.shift}`, time: e.time || '' })),
+  ];
 
   const widgetStyle = {
     '--bg-alpha': settings?.opacity ?? 0.86,
@@ -345,7 +359,10 @@ export default function Widget() {
     try {
       const image = await api().widgetScan();
       if (!image) { setScanNotice('已取消截图'); setScanning(false); return; }
-      setScanNotice('正在本地识别文字…');
+      // 截图结果先在卡片中可见，保存后再收回桌宠
+      setScanImage(image);
+      api().setWidgetExpanded(true);
+      setScanNotice('正在识别文字…');
       const text = await api().ocrImage(image);
       const items = text ? await api().extractTodos(text, image) : [];
       setScanResults(items.map(item => ({ ...item, selected: true })));
@@ -364,7 +381,8 @@ export default function Widget() {
         done: false, createdAt: Date.now(),
       });
     }
-    setScanResults(null); setScanNotice('已保存到待办'); await load();
+    setScanResults(null); setScanImage(null); setScanNotice('已保存到待办'); await load();
+    api().setWidgetExpanded(false);
     setTimeout(() => setScanNotice(''), 1800);
   };
 
@@ -486,6 +504,21 @@ export default function Widget() {
           <span className="widget-sub-title"><LayersIcon size={12} />{visibleLabel} · {visible.length} 项</span>
           {urgentCount > 0 && <span className="widget-urgent">紧急 {urgentCount}</span>}
         </div>
+
+        {scanImage && (
+          <div className="widget-scan-preview">
+            <img src={scanImage} alt="本次截图预览" />
+            {scanNotice && <span>{scanNotice}</span>}
+          </div>
+        )}
+        {todayPlan.length > 0 && !scanImage && (
+          <div className="widget-plan">
+            <div className="widget-plan-title">今日安排</div>
+            {todayPlan.slice(0, 5).map(item => (
+              <div key={item.id} className="widget-plan-row"><span>{item.time}</span><b>{item.text}</b></div>
+            ))}
+          </div>
+        )}
 
         {visible.length === 0 ? (
           <div className="widget-empty">

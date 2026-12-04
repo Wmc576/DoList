@@ -31,7 +31,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
     api().onShotResult(async (dataUrl) => {
       if (!dataUrl) { setMsg('截图已取消'); return; }
       setImage(dataUrl); setImageFrom('截图');
-      setStatus('loading'); setMsg('正在本地识别文字…');
+      setStatus('loading'); setMsg('正在识别文字…');
       const recognized = await recognizeWithTimeout(dataUrl);
       setStatus('idle');
       if (recognized) { setText(recognized); setMsg('已自动识别文字，可直接编辑后提取事项'); }
@@ -43,7 +43,7 @@ export default function SmartInputView({ onReload, onDone }: Props) {
     const reader = new FileReader();
     reader.onload = async () => {
       const url = reader.result as string;
-      setImage(url); setImageFrom(file.name); setStatus('loading'); setMsg('正在本地识别文字…');
+      setImage(url); setImageFrom(file.name); setStatus('loading'); setMsg('正在识别文字…');
       const recognized = await recognizeWithTimeout(url);
       setStatus('idle');
       if (recognized) { setText(recognized); setMsg('已自动识别文字，可直接编辑后提取事项'); }

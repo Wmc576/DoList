@@ -11,7 +11,7 @@ import { buildIcs, mergeBackup, replaceBackup } from './backup-service';
 import { captureDisplay } from './capture-service';
 import { playReminderSound, systemNotify } from './reminder-service';
 import { currentWeekInfo } from './calendar-service';
-import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar } from './ai-service';
+import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar, recognizeImageText } from './ai-service';
 import { extractPdfText } from './pdf-service';
 import { recognizeImage } from './ocr-service';
 import { parseCalendarLocally } from './local-calendar';
@@ -35,6 +35,8 @@ let lastDailyDate = '';
 let lastWeeklyKey = '';
 let shotResolve: ((dataUrl: string | null) => void) | null = null;
 let shotOpenPanel = true;
+let shotPanelWasVisible = false;
+let bubbleWindow: BrowserWindow | null = null;
 let shotRealtime = false;
 let shotDisplay: Electron.Display | null = null;
 let shotImage: any = null;
@@ -150,6 +152,98 @@ function registerShortcut() {
 }
 
 // ============ 截图（多显示器 / 实时模式） ============
+function showCatBubbleWindow(text: string) {
+  if (bubbleWindow && !bubbleWindow.isDestroyed()) bubbleWindow.close();
+  if (!widgetWindow || widgetWindow.isDestroyed()) return;
+  const b = widgetWindow.getBounds();
+  const display = screen.getDisplayMatching(b);
+  const w = 320, h = 92;
+  const x = Math.max(display.workArea.x + 8, Math.min(b.x + b.width / 2 - w / 2, display.workArea.x + display.workArea.width - w - 8));
+  const aboveY = b.y - h - 12;
+  const y = aboveY >= display.workArea.y + 8 ? aboveY : Math.min(b.y + b.height + 12, display.workArea.y + display.workArea.height - h - 8);
+  const html = `<!doctype html><html><head><meta charset="utf-8"><style>
+    *{box-sizing:border-box}html,body{margin:0;height:100%;background:transparent;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;overflow:hidden}
+    .bubble{position:absolute;left:12px;right:12px;top:10px;bottom:18px;padding:16px 18px;border-radius:22px 22px 22px 7px;background:linear-gradient(135deg,rgba(255,255,255,.98),rgba(255,105,0,.14));border:1px solid rgba(255,255,255,.95);box-shadow:0 14px 38px rgba(30,50,90,.18),inset 0 1px 0 #fff;color:#242424;font-size:14px;line-height:1.55;display:flex;align-items:center;animation:in .36s cubic-bezier(.2,.9,.25,1.15) both}
+    .bubble::after{content:'';position:absolute;left:22px;bottom:-8px;width:16px;height:16px;background:inherit;border-right:1px solid rgba(255,255,255,.95);border-bottom:1px solid rgba(255,255,255,.95);transform:rotate(45deg);border-radius:0 0 5px 0}
+    @keyframes in{from{opacity:0;transform:translateY(10px) scale(.94)}to{opacity:1;transform:none}}
+  </style></head><body><div class="bubble">${text.replace(/[<>&]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c] || c))}</div></body></html>`;
+  bubbleWindow = new BrowserWindow({
+    x: Math.round(x), y: Math.round(y), width: w, height: h,
+    transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, resizable: false, focusable: false,
+  });
+  bubbleWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+  bubbleWindow.once('closed', () => { bubbleWindow = null; });
+  setTimeout(() => { if (bubbleWindow && !bubbleWindow.isDestroyed()) bubbleWindow.close(); }, 9000);
+}
+
+const PERIOD_END: Record<number, number> = { 1: 8 * 60 + 45, 2: 9 * 60 + 40, 3: 10 * 60 + 45, 4: 11 * 60 + 40, 5: 14 * 60 + 30, 6: 15 * 60 + 25, 7: 16 * 60 + 20, 8: 17 * 60 + 15 };
+const planNotified = new Set<string>();
+
+function timeRange(text?: string): { start: number; end: number } | null {
+  const m = text?.match(/(\d{1,2})\s*[:：]\s*(\d{2})\s*[-–~至]\s*(\d{1,2})\s*[:：]\s*(\d{2})/);
+  if (!m) return null;
+  return { start: +m[1] * 60 + +m[2], end: +m[3] * 60 + +m[4] };
+}
+function dateKeyOf(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 当日已结束的课/班次自动清理，避免卡片长期显示过期内容 */
+function cleanupFinishedPlan() {
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const today = dateKeyOf(now);
+  const weekday = (now.getDay() + 6) % 7 + 1;
+  const schedule = getSchedule();
+  const nextEntries = schedule.entries.filter(e => {
+    if (e.day !== weekday) return true;
+    const range = timeRange(e.time);
+    const end = range?.end ?? PERIOD_END[Number(String(e.period).match(/\d+/)?.[0] || 0)];
+    return end === undefined || end > minutes;
+  });
+  if (nextEntries.length !== schedule.entries.length) saveSchedule({ ...schedule, entries: nextEntries });
+  const shift = getShiftSchedule();
+  const nextShift = shift.entries.filter(e => {
+    if (e.date < today) return false;
+    if (e.date !== today) return true;
+    const range = timeRange(e.time);
+    return !range || range.end > minutes;
+  });
+  if (nextShift.length !== shift.entries.length) saveShiftSchedule({ ...shift, entries: nextShift });
+}
+
+/** 快下班、明日安排：通过小猫头顶气泡提示 */
+function checkPlanReminders() {
+  const now = new Date();
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const today = dateKeyOf(now);
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const tomorrowKey = dateKeyOf(tomorrow);
+  const tomorrowDay = (tomorrow.getDay() + 6) % 7 + 1;
+
+  for (const e of getShiftSchedule().entries.filter(e => e.date === today)) {
+    const range = timeRange(e.time);
+    if (!range) continue;
+    const left = range.end - minutes;
+    const key = `off-${today}-${e.id}`;
+    if (left > 0 && left <= 30 && !planNotified.has(key)) {
+      planNotified.add(key);
+      showCatBubbleWindow(`快下班了，放松一下～（${e.shift}${e.time ? ` ${e.time}` : ''}）`);
+    }
+  }
+
+  if (now.getHours() === 20 && !planNotified.has(`tomorrow-${today}`)) {
+    planNotified.add(`tomorrow-${today}`);
+    const shift = getShiftSchedule().entries.find(e => e.date === tomorrowKey);
+    if (shift) {
+      showCatBubbleWindow(`明天上${shift.shift}${shift.time ? `（${shift.time}）` : ''}，早点休息～`);
+      return;
+    }
+    const course = getSchedule().entries.find(e => e.day === tomorrowDay);
+    if (course) showCatBubbleWindow(`明天有${course.title}${course.time ? `（${course.time}）` : ''}，记得准备～`);
+  }
+}
+
 async function startScreenshot(openPanelOnCommit = true): Promise<string | null> {
   if (shotWindow && !shotWindow.isDestroyed()) return null;
   shotOpenPanel = openPanelOnCommit;
@@ -158,6 +252,9 @@ async function startScreenshot(openPanelOnCommit = true): Promise<string | null>
   const display = screen.getDisplayNearestPoint(point);
   shotDisplay = display;
   shotScale = display.scaleFactor;
+  // 截图时暂时隐藏主面板，避免它挡住要截取的屏幕内容
+  shotPanelWasVisible = !!panelWindow && !panelWindow.isDestroyed() && panelWindow.isVisible();
+  if (shotPanelWasVisible) panelWindow?.hide();
 
   return new Promise<string | null>((resolve) => {
     shotResolve = resolve;
@@ -179,9 +276,13 @@ async function startScreenshot(openPanelOnCommit = true): Promise<string | null>
         });
         shotWindow.on('closed', () => {
           shotWindow = null; shotImage = null;
+          if (shotPanelWasVisible && panelWindow && !panelWindow.isDestroyed()) panelWindow.show();
+          shotPanelWasVisible = false;
           if (shotResolve) { const r = shotResolve; shotResolve = null; r(null); }
         });
       } catch {
+        if (shotPanelWasVisible && panelWindow && !panelWindow.isDestroyed()) panelWindow.show();
+        shotPanelWasVisible = false;
         if (shotResolve) { const r = shotResolve; shotResolve = null; r(null); }
         if (shotWindow && !shotWindow.isDestroyed()) shotWindow.close();
       }
@@ -663,7 +764,16 @@ function setupIPC() {
     return true;
   });
 
-  ipcMain.handle(IPC.ocrImage, async (_e, imageBase64) => recognizeImage(imageBase64));
+  ipcMain.handle(IPC.ocrImage, async (_e, imageBase64) => {
+    const s = getSettings();
+    if (s.aiApiKey && s.aiConsent) {
+      try {
+        const aiText = await recognizeImageText(s, imageBase64);
+        if (aiText) return aiText;
+      } catch { /* 降级到本地 OCR */ }
+    }
+    return recognizeImage(imageBase64);
+  });
   ipcMain.handle(IPC.extractTodos, async (_e, text, imageBase64) => {
     const settings = getSettings();
     let source = text;
@@ -866,6 +976,8 @@ app.whenReady().then(() => {
   }
   app.setLoginItemSettings({ openAtLogin: !!getSettings().autoLaunch });
   reminderTimer = setInterval(checkReminders, 30000);
+  setInterval(() => { cleanupFinishedPlan(); checkPlanReminders(); }, 60000);
+  setTimeout(() => { cleanupFinishedPlan(); checkPlanReminders(); }, 4000);
   checkReminders();
 });
 app.on('activate', () => { if (!widgetWindow) createWidget(); });

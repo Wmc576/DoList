@@ -60,6 +60,11 @@ contextBridge.exposeInMainWorld('electronAPI', {
   onWidgetOpacity: (cb: (v: number) => void) => ipcRenderer.on('widget-opacity', (_e, v) => cb(v)),
   onSettingsChanged: (cb: (s: any) => void) => ipcRenderer.on('settings-changed', (_e, s) => cb(s)),
   onWidgetExpanded: (cb: (state: { expanded: boolean; offsetX: number; offsetY: number }) => void) => ipcRenderer.on('widget-expanded-changed', (_e, state) => cb(state)),
+  onCatBubble: (cb: (text: string) => void) => {
+    const handler = (_e: Electron.IpcRendererEvent, text: string) => cb(text);
+    ipcRenderer.on('cat-bubble', handler);
+    return () => ipcRenderer.removeListener('cat-bubble', handler);
+  },
   setHitRegions: (regions: { x: number; y: number; width: number; height: number }[]) => ipcRenderer.send('set-hit-regions', regions),
   onGlobalMouse: (cb: (event: {
     type: 'mousemove' | 'mousedown' | 'mouseup' | 'wheel';

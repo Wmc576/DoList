@@ -48,6 +48,7 @@ export const IPC = {
   widgetDragEnd: 'widget-drag-end',
   widgetHover: 'widget-hover',
   globalKey: 'global-key',
+  catBubble: 'cat-bubble',
   globalMouse: 'global-mouse',
   setHitRegions: 'set-hit-regions',
   setReducedMotion: 'set-reduced-motion',

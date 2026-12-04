@@ -65,6 +65,19 @@ async function callAI(settings: Settings, messages: any[], timeoutMs = 15000, re
   throw lastError || new Error('AI 服务调用失败');
 }
 
+/** 配置 AI 后直接用视觉模型转写图片文字，提升截图识别准确率 */
+export async function recognizeImageText(settings: Settings, imageBase64: string): Promise<string> {
+  if (!settings.aiApiKey || !settings.aiConsent) throw new Error('AI 未启用');
+  const result = await callAI(settings, [{
+    role: 'user',
+    content: [
+      { type: 'text', text: '请原样转写图片中的全部文字，保留换行与标点；不要解释、不要总结，只输出文字。' },
+      { type: 'image_url', image_url: { url: imageBase64 } },
+    ],
+  }]);
+  return result.trim();
+}
+
 export function chunkText(text: string, max = 8000): string[] {
   const normalized = normalizeInputText(text);
   if (normalized.length <= max) return normalized ? [normalized] : [];
