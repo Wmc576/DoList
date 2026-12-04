@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { DEFAULT_SCHEDULE } from '../../shared/schedule';
 import type { ScheduleData, ScheduleEntry } from '../../shared/types';
@@ -26,11 +26,16 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
   const t = useI18n();
   const [msg, setMsg] = useState('');
   const [confirm, setConfirm] = useState<{ title: string; message: string; danger?: boolean; confirmText?: string; run: () => Promise<void> } | null>(null);
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [draft, setDraft] = useState<Draft | null>(null);
   const data: ScheduleData = { ...(schedule || DEFAULT_SCHEDULE), type: 'course' };
   const periods = data.periods?.length ? data.periods : DEFAULT_SCHEDULE.periods;
   // 只有在学期周内才高亮当天，避免非当前周仍固定显示周五高亮
-  const today = inSemester ? (new Date().getDay() + 6) % 7 + 1 : 0;
+  const today = inSemester ? (now.getDay() + 6) % 7 + 1 : 0;
 
   const entriesAt = (day: number, period: number) =>
     data.entries.filter(e => e.day === day && e.period === period);
@@ -120,14 +125,14 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
         </div>
         <div className="schedule-grid">
           <div className="schedule-head schedule-period">{t('period')}</div>
-          {WEEKDAYS.map((d, i) => <div key={d} className={`schedule-head ${i + 1 === today ? 'today' : ''}`}>{d}</div>)}
+          {WEEKDAYS.map((d, i) => <div key={d} className={`schedule-head ${i + 1 === today ? 'today' : ''}`}>{d}{i + 1 === today && <span className="today-badge">今天</span>}</div>)}
           {periods.map((label, row) => [
             <div key={`p-${row}`} className="schedule-period">{label}</div>,
             ...WEEKDAYS.map((_, col) => {
               const day = col + 1;
               const entries = entriesAt(day, row + 1);
               return (
-                <div key={`c-${row}-${day}`} className={`schedule-cell ${day === today ? 'today' : ''}`}>
+                <div key={`c-${row}-${day}`} className="schedule-cell">
                   {entries.map(entry => (
                     <div key={entry.id} className="schedule-entry" onClick={() => openDraft(day, row + 1, entry)}>
                       <div className="schedule-entry-title">{entry.title}</div>

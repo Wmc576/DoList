@@ -263,26 +263,27 @@ async function startScreenshot(openPanelOnCommit = true): Promise<string | null>
     try {
       shotWindow = new BrowserWindow({
         x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
-        frame: false, fullscreen: true, alwaysOnTop: true, skipTaskbar: true, show: false,
+        frame: false, fullscreen: true, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: true,
         webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
       });
       const win = shotWindow;
       shotWindow.loadURL(rendererUrl('screenshot'));
       shotWindow.once('ready-to-show', () => {
-        // 先显示截图层，再后台抓屏，显著缩短“点击到可框选”的等待
-        win.show();
         win.webContents.send(IPC.shotRealtime, shotRealtime);
-        if (!shotRealtime) {
-          void (async () => {
-            try {
-              shotImage = await captureDisplay(display);
-              if (shotWindow !== win || win.isDestroyed() || !shotImage || shotImage.isEmpty()) return;
-              win.webContents.send(IPC.shotImage, shotImage.toDataURL());
-            } catch {
-              if (shotWindow === win && !win.isDestroyed()) win.close();
-            }
-          })();
-        }
+        if (shotRealtime) { win.setOpacity(1); win.show(); return; }
+        // 截图层先以完全透明状态存在，抓屏完成后再显示，避免把自己（灰底）截进去
+        win.setOpacity(0);
+        win.show();
+        void (async () => {
+          try {
+            shotImage = await captureDisplay(display);
+            if (shotWindow !== win || win.isDestroyed() || !shotImage || shotImage.isEmpty()) return;
+            win.webContents.send(IPC.shotImage, shotImage.toDataURL());
+            win.setOpacity(1);
+          } catch {
+            if (shotWindow === win && !win.isDestroyed()) win.close();
+          }
+        })();
       });
       shotWindow.on('closed', () => {
         shotWindow = null; shotImage = null; shotCommitting = false;
