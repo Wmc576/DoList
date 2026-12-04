@@ -39,7 +39,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   extractTodos: (text: string, image?: string) => invoke('extract-todos', text, image),
   importCalendarPdf: () => invoke('import-calendar-pdf'),
   exportData: () => invoke('export-data'),
-  importData: () => invoke('import-data'),
+  importData: (mode?: 'merge' | 'replace') => invoke('import-data', mode),
   ocrImage: (dataUrl: string) => invoke('ocr-image', dataUrl),
   widgetScan: () => invoke('widget-scan'),
   invokeWechatScreenshot: () => invoke('wechat-screenshot'),

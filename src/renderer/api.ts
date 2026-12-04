@@ -38,7 +38,7 @@ export interface ElectronAPI {
   extractTodos(text: string, image?: string): Promise<ExtractedTodo[]>;
   importCalendarPdf(): Promise<any>;
   exportData(): Promise<boolean>;
-  importData(): Promise<boolean>;
+  importData(mode?: 'merge' | 'replace'): Promise<boolean>;
   setWidgetOpacity(opacity: number): void;
   getWidgetPosition(): Promise<{ x: number; y: number }>;
   setWidgetPosition(x: number, y: number): void;

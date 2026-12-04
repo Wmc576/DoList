@@ -655,6 +655,7 @@ function resumeFrameLoop() {
   if (externalPaused) return;
   if (!paused || !pauseTimer) return;
   window.clearTimeout(pauseTimer); pauseTimer = 0; paused = false;
+  S.last = performance.now();
   if (!dead) raf = requestAnimationFrame(frame);
 }
 // 宽键盘会把小鼠标挤出视野：按配列宽度适当扩大 FOV，保持鼠标可见
@@ -742,7 +743,8 @@ function frame() {
   const turnT = asleep ? 0 : follow ? clamp(pdx * 0.5, -0.4, 0.4) : mousing ? -0.36 * DESK_DIR : looking ? look * 0.3 : grooming ? 0.48 + Math.sin(t / 180) * 0.05 : curling ? -0.14 : loafing ? 0.1 : S.act === 'lookL' ? -0.45 : S.act === 'lookR' ? 0.45 : S.pointer && !typing ? clamp(S.pointer.x, -1, 1) * 0.22 : 0;
   const nodT = asleep ? 0.5 : yawning ? -0.3 * yawn : crouch ? 0.16 : happy ? -0.12 : grooming ? 0.3 + Math.sin(t / 150) * 0.08 : curling ? 0.2 : loafing ? 0.1 : licking ? 0.34 + Math.sin(t / 140) * 0.09 : stretching ? -0.18 : looking ? 0.3 : follow ? clamp(pdy * 0.5, -0.28, 0.4) : mousing ? 0.22 : S.pointer && !typing ? clamp(S.pointer.y * 0.2, -0.16, 0.2) : 0;
   const tiltT = asleep ? 0.16 : grooming ? -0.28 : curling ? 0.1 : licking ? -0.12 : S.act === 'tilt' ? 0.2 : happy ? (S.petSide || -1) * 0.1 + Math.sin(t / 330) * 0.06 : 0;
-  S.turn += (turnT - S.turn) * ease(7); S.nod += (nodT - S.nod) * ease(6); S.tilt += (tiltT - S.tilt) * ease(5);
+  // 待机动作结束时用更慢的阻尼回正，避免歪头到正头只跳几帧
+  S.turn += (turnT - S.turn) * ease(4.2); S.nod += (nodT - S.nod) * ease(4.5); S.tilt += (tiltT - S.tilt) * ease(3.6);
   { const w = (t - (S.wokeAt || -1e9)) / 750; S.shake = w > 0.15 && w < 1 ? Math.sin(w * 26) * 0.16 * (1 - w) : 0; }
   head.rotation.set(S.nod + S.thump * (0.05 + 0.05 * fast), S.turn + S.shake, S.tilt);
   head.position.x = 0.04 * grooming - 0.05 * curling;
@@ -985,7 +987,7 @@ return {
         clearTimeout(pauseTimer); pauseTimer = 0; paused = true;
         cancelAnimationFrame(raf); raf = 0;
       } else if (!dead) {
-        paused = false; resumeFrameLoop();
+        paused = false; S.last = performance.now(); resumeFrameLoop();
         if (!raf && !pauseTimer) raf = requestAnimationFrame(frame);
       }
     }

@@ -432,6 +432,7 @@ body.panel { background: transparent; }
 .confirm-card h3 { margin: 0 0 8px; font-size: 16px; }
 .confirm-card p { margin: 0 0 20px; font-size: 12px; line-height: 1.6; color: var(--muted); }
 .confirm-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.confirm-actions.three { grid-template-columns: repeat(3, 1fr); }
 .confirm-actions .btn { min-height: 38px; }
 .btn-danger { background: linear-gradient(135deg, #ef6b5f, #d93025); color: #fff; border-color: transparent; }
 
@@ -602,8 +603,8 @@ body.widget.idle .widget { backdrop-filter: blur(8px) saturate(120%); }
 .density-compact .widget-header { padding: 9px 12px 8px; }
 
 /* 截图覆盖层 */
-.shot-mask { position: fixed; inset: 0; background: rgba(16,24,40,.42); user-select: none; cursor: crosshair; }
-.shot-box { position: absolute; border: 1px solid rgba(255,255,255,.95); box-shadow: 0 0 0 9999px rgba(12,20,36,.42), 0 6px 24px rgba(0,0,0,.3); background: rgba(255,255,255,.06); }
+.shot-mask { position: fixed; inset: 0; background: transparent; user-select: none; cursor: crosshair; }
+.shot-box { position: absolute; border: 1px solid rgba(255,105,0,.9); box-shadow: 0 0 0 1px rgba(255,255,255,.9), 0 8px 24px rgba(0,0,0,.16); background: rgba(255,105,0,.06); }
 .shot-size { position: absolute; top: -24px; left: 0; background: rgba(20,28,44,.85); color: #fff; font-size: 11px; padding: 3px 8px; border-radius: 5px; }
 .shot-tip { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); background: rgba(20,28,44,.88); color: #fff; font-size: 12px; padding: 8px 14px; border-radius: 8px; }
 .shot-loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%,-50%); padding: 12px 20px; border-radius: 16px; background: rgba(20,28,44,.82); color: #fff; font-size: 13px; backdrop-filter: blur(8px); }

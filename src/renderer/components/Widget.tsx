@@ -191,7 +191,7 @@ export default function Widget() {
       catApiRef.current?.destroy();
       catApiRef.current = null;
     };
-  }, []);
+  }, [widgetMode]);
 
   const isOpen = widgetMode === 'card' || petExpanded;
 

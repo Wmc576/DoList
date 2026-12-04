@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { BACKGROUND_STYLES, CAT_COATS, CAT_LAYOUTS, CAT_SHAPES, DEFAULT_EXTRACT_RULES, DEFAULT_SETTINGS, SCREENSHOT_HOTKEYS, type Settings } from '../../shared/types';
 import { useI18n } from '../hooks/useI18n';
+import ConfirmDialog from './ConfirmDialog';
 import {
   BellIcon, CalendarIcon, DownloadIcon, GithubIcon, ImageIcon, MonitorIcon, MoonIcon,
   RepeatIcon, RobotIcon, ScanIcon, SettingsIcon, UploadIcon,
@@ -20,6 +21,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const settingsRef = useRef<Settings>(settings);
   const saveTimer = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [importMode, setImportMode] = useState<'ask' | 'merge' | 'replace' | null>(null);
 
   const update = (patch: Partial<Settings>) => {
     const next = { ...settingsRef.current, ...patch };
@@ -67,7 +69,11 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   };
 
   const doExport = async () => { if (await api().exportData()) setMsg('备份已导出'); };
-  const doImport = async () => { if (await api().importData()) { setMsg('数据已恢复'); onReload(); } };
+  const doImport = async () => { setImportMode('ask'); };
+  const runImport = async (mode: 'merge' | 'replace') => {
+    setImportMode(null);
+    if (await api().importData(mode)) { setMsg('数据已恢复'); onReload(); }
+  };
   const doImportCalendar = async () => {
     setMsg('正在解析周期计划，请稍候...');
     try {
@@ -204,6 +210,16 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新查看 3 步使用提示</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('下次启动将显示引导'); }}>重看引导</button></div>
         <div className="setting-row"><div><div className="setting-label">开发者</div><div className="setting-desc">Leo&Skabq · 开源地址 Wmc576/DoList</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}><GithubIcon size={13} />GitHub 仓库</button></div>
       </>)}
+      {importMode === 'ask' && (
+        <ConfirmDialog
+          title="导入备份"
+          message="合并会保留现有数据；覆盖会替换全部数据。请选择导入方式。"
+          cancelText="取消" confirmText="合并" extraText="覆盖"
+          onCancel={() => setImportMode(null)}
+          onConfirm={() => runImport('merge')}
+          onExtra={() => runImport('replace')}
+        />
+      )}
     </>
   );
 }

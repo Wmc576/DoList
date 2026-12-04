@@ -5,6 +5,7 @@ import TodoView from './TodoView';
 import CalendarView from './CalendarView';
 import ScheduleView from './ScheduleView';
 import ShiftView from './ShiftView';
+import ConfirmDialog from './ConfirmDialog';
 import SettingsView from './SettingsView';
 import SmartInputView from './SmartInputView';
 import Onboarding from './Onboarding';
@@ -20,6 +21,7 @@ export default function Panel() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [calendar, setCalendar] = useState<CalendarData | null>(null);
   const [weekInfo, setWeekInfo] = useState<{ inSemester: boolean; week: { week: number } } | null>(null);
+  const [confirmUninstall, setConfirmUninstall] = useState(false);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const [shiftSchedule, setShiftSchedule] = useState<ShiftData | null>(null);
   const quickAddRef = useRef<HTMLInputElement>(null);
@@ -80,10 +82,7 @@ export default function Panel() {
 
   const t = translator(settings?.locale ?? 'zh-CN');
   const nav = (v: View) => setView(v);
-  const uninstall = async () => {
-    if (!window.confirm('确定要卸载待办提醒吗？\n软件、待办数据、缓存、日志和计划任务都会被清理。')) return;
-    await api().uninstallApp();
-  };
+  const uninstall = async () => { await api().uninstallApp(); };
 
   return (
     <div className="panel" style={settings?.backgroundStyle === 'custom' && settings.backgroundImage ? {
@@ -117,7 +116,7 @@ export default function Panel() {
             <div className="nav-label">系统</div>
             <button className={`nav-item ${view === 'notifications' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('notifications')}><BellIcon size={14} />{t('notifications')}</button>
             <button className={`nav-item ${view === 'settings' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('settings')}><SettingsIcon size={14} />{t('settings')}</button>
-            <button className="nav-item danger" onMouseEnter={e => moveHoverPill(e, true)} onClick={uninstall}><TrashIcon size={14} />卸载软件</button>
+            <button className="nav-item danger" onMouseEnter={e => moveHoverPill(e, true)} onClick={() => setConfirmUninstall(true)}><TrashIcon size={14} />卸载软件</button>
           </div>
         </div>
         <div className="content">
@@ -131,6 +130,15 @@ export default function Panel() {
           {view === 'notifications' && <NotificationsView />}
         </div>
       </div>
+      {confirmUninstall && (
+        <ConfirmDialog
+          title="卸载待办提醒？"
+          message="将清理软件本体、待办数据、缓存、日志和计划任务。此操作不可撤销。"
+          danger confirmText="卸载软件"
+          onCancel={() => setConfirmUninstall(false)}
+          onConfirm={async () => { setConfirmUninstall(false); await uninstall(); }}
+        />
+      )}
       {settings && !settings.onboarded && <Onboarding settings={settings} onClose={() => setSettings({ ...settings, onboarded: true })} />}
     </div>
   );

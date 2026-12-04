@@ -98,7 +98,7 @@ export interface IpcInvokeMap {
   'extract-todos': { args: [string, string?]; result: ExtractedTodo[] };
   'import-calendar-pdf': { args: []; result: any };
   'export-data': { args: []; result: boolean };
-  'import-data': { args: []; result: boolean };
+  'import-data': { args: [('merge' | 'replace')?]; result: boolean };
   'widget-scan': { args: []; result: string | null };
   'wechat-screenshot': { args: []; result: string | null };
   'get-widget-position': { args: []; result: { x: number; y: number } };

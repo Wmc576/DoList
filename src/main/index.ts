@@ -740,20 +740,10 @@ function setupIPC() {
   ipcMain.handle(IPC.registerSystemReminder, () => registerSystemReminders());
   ipcMain.handle(IPC.unregisterSystemReminder, async () => { await unregisterSystemReminders(); return true; });
   ipcMain.handle(IPC.uninstallApp, async () => {
-    const answer = await dialog.showMessageBox({
-      type: 'warning', buttons: ['卸载软件', '取消'], defaultId: 1,
-      title: '卸载待办提醒',
-      message: '确定要卸载待办提醒吗？',
-      detail: '将清理软件本体、待办数据、缓存、日志、开机自启和计划任务。此操作不可撤销。',
-    });
-    if (answer.response !== 0) return false;
     await unregisterSystemReminders();
     app.setLoginItemSettings({ openAtLogin: false });
 
-    if (!app.isPackaged) {
-      dialog.showMessageBox({ type: 'info', title: '待办提醒', message: '开发模式下不会卸载软件本体，仅清理提醒任务。' });
-      return true;
-    }
+    if (!app.isPackaged) return true;
 
     const installDir = path.dirname(process.execPath);
     const uninstaller = fs.readdirSync(installDir).find(f => /^Uninstall .*\.exe$/i.test(f));
@@ -861,19 +851,11 @@ function setupIPC() {
     if (result.canceled || !result.filePath) return false;
     fs.writeFileSync(result.filePath, JSON.stringify(exportAll(), null, 2), 'utf-8'); return true;
   });
-  ipcMain.handle(IPC.importData, async () => {
+  ipcMain.handle(IPC.importData, async (_e, mode: 'merge' | 'replace' = 'merge') => {
     const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (result.canceled || !result.filePaths[0]) return false;
     const data = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf-8'));
-    const choice = await dialog.showMessageBox({
-      type: 'question', buttons: ['合并', '覆盖', '取消'], defaultId: 0,
-      title: '导入备份', message: '选择导入方式',
-      detail: `备份包含 ${Array.isArray(data.todos) ? data.todos.length : 0} 条待办。合并会保留现有数据，覆盖会替换全部数据。`,
-    });
-    if (choice.response === 2) return false;
-    if (choice.response === 0) {
-      mergeBackup(data);
-    } else replaceBackup(data);
+    if (mode === 'replace') replaceBackup(data); else mergeBackup(data);
     return true;
   });
 
