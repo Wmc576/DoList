@@ -116,7 +116,7 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
         </div>
       </div>
 
-      {msg && <div className="notice">{msg}</div>}
+      {msg && <div role="status" aria-live="polite" className="notice">{msg}</div>}
 
       <div className="card schedule-card">
         <div className="schedule-title">

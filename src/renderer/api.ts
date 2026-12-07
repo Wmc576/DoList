@@ -9,6 +9,8 @@ interface WeekInfoResult {
 export interface ElectronAPI {
   getTodos(): Promise<Todo[]>;
   addTodo(todo: Todo): Promise<Todo[]>;
+  /** 批量写入，返回实际新增条数（单次 IPC，避免逐条落盘） */
+  addTodos(todos: Todo[]): Promise<number>;
   updateTodo(todo: Todo): Promise<Todo[]>;
   deleteTodo(id: string): Promise<Todo[]>;
   undoDelete(): Promise<Todo[]>;
@@ -34,11 +36,11 @@ export interface ElectronAPI {
   checkForUpdates(): Promise<string>;
   registerSystemReminder(): Promise<{ ok: boolean; message: string }>;
   unregisterSystemReminder(): Promise<boolean>;
-  uninstallApp(): Promise<boolean>;
+  uninstallApp(keepData?: boolean): Promise<boolean>;
   extractTodos(text: string, image?: string): Promise<ExtractedTodo[]>;
   importCalendarPdf(): Promise<any>;
   exportData(): Promise<boolean>;
-  importData(mode?: 'merge' | 'replace'): Promise<boolean>;
+  importData(mode?: 'merge' | 'replace'): Promise<import('../shared/ipc').ImportReport>;
   setWidgetOpacity(opacity: number): void;
   getWidgetPosition(): Promise<{ x: number; y: number }>;
   setWidgetPosition(x: number, y: number): void;

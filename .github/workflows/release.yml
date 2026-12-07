@@ -9,7 +9,30 @@ permissions:
   contents: write
 
 jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npm run typecheck
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Format check
+        run: npm run format:check
+        continue-on-error: true
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
+
   release:
+    needs: verify
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -19,7 +42,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      - run: npx tsc -p tsconfig.json
       - run: npx tsc -p tsconfig.main.json
       - run: npx vite build
       - name: Build and publish to GitHub Releases

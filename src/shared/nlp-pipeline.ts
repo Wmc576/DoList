@@ -9,9 +9,9 @@ export interface ParseMeta {
 }
 
 /** 统一 NLP 管线入口：归一化 → 本地抽取 → 元信息 */
-export function parseTodosPipeline(text: string, rulesJson?: string): { items: ExtractedTodo[]; meta: ParseMeta } {
+export function parseTodosPipeline(text: string, rulesJson?: string, now?: Date): { items: ExtractedTodo[]; meta: ParseMeta } {
   const normalized = normalizeInputText(text);
-  const items = extractTodosLocally(normalized, rulesJson);
+  const items = extractTodosLocally(normalized, rulesJson, now);
   return {
     items,
     meta: {

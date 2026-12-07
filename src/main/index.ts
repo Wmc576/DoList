@@ -3,7 +3,7 @@ import { autoUpdater } from 'electron-updater';
 import { spawn } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
-import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, getSchedule, saveSchedule, getShiftSchedule, saveShiftSchedule, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled } from './store';
+import { getCalendar, getSettings, getTodos, saveCalendar, saveSettings, saveTodos, getSchedule, saveSchedule, getShiftSchedule, saveShiftSchedule, exportAll, importAll, runMigrations, getNotifications, saveNotifications, addNotification, markNotificationHandled, store } from './store';
 import { logEvent, getLogPath, telemetry } from './logger';
 import { IPC } from '../shared/ipc';
 import { registerSystemReminders, unregisterSystemReminders, runBackgroundReminder, consumeBackgroundNotifications } from './system-reminder';
@@ -13,16 +13,63 @@ import { playReminderSound, systemNotify } from './reminder-service';
 import { currentWeekInfo } from './calendar-service';
 import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar, recognizeImageText } from './ai-service';
 import { extractPdfText } from './pdf-service';
-import { recognizeImage } from './ocr-service';
+import { cleanOcrTemp, recognizeImage } from './ocr-service';
 import { parseCalendarLocally } from './local-calendar';
 import { startGlobalInput, stopGlobalInput, type GlobalMouseEvent } from './global-input';
+import { hardenWindow, installPermissionPolicies, openExternalSafe, secureWebPreferences } from './security';
 import { sheetToTsv } from './sheet-rows';
 import { parseScheduleText } from '../shared/schedule';
 import { parseShiftText } from '../shared/shift-schedule';
 import { parseTodosPipeline, fuseTodos } from '../shared/nlp-pipeline';
 import * as XLSX from 'xlsx';
-import { daysLeft, type ScheduleType, type Todo } from '../shared/types';
+import { CATEGORIES, WIDGET_WIDTHS, daysLeft, type Priority, type ScheduleType, type Todo } from '../shared/types';
 import { nextDueDate as nextRecurrenceDate } from '../shared/recurrence';
+
+/** 统一收敛新增待办的字段，避免渲染进程传来缺字段/脏值的数据破坏库结构 */
+function sanitizeNewTodo(raw: unknown): Todo {
+  const t = (raw && typeof raw === 'object' ? raw : {}) as Partial<Todo>;
+  const date = typeof t.dueDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.dueDate) ? t.dueDate : '';
+  const priority: Priority = t.priority === 'high' || t.priority === 'low' ? t.priority : 'normal';
+  return {
+    id: typeof t.id === 'string' && t.id ? t.id : `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    title: typeof t.title === 'string' ? t.title.trim().slice(0, 500) : '',
+    dueDate: date,
+    category: CATEGORIES.includes(t.category as never) ? (t.category as Todo['category']) : '其他',
+    priority,
+    done: !!t.done,
+    createdAt: typeof t.createdAt === 'number' && Number.isFinite(t.createdAt) ? t.createdAt : Date.now(),
+    note: typeof t.note === 'string' && t.note ? t.note.slice(0, 4000) : undefined,
+    recurrence: t.recurrence,
+    recurrenceInterval: t.recurrenceInterval,
+    recurrenceWeekday: t.recurrenceWeekday,
+    recurrenceEnd: t.recurrenceEnd,
+    recurrenceAnchorDay: t.recurrenceAnchorDay,
+  };
+}
+
+// 重复事项推进：带 recurrenceEnd 截止与锚定日，避免短月跳月
+function scheduleNext(t: Todo): string {
+  return nextRecurrenceDate(t.dueDate, t.recurrence || 'weekly', t.skipDates || [], {
+    interval: t.recurrenceInterval,
+    weekday: t.recurrenceWeekday,
+    endDate: t.recurrenceEnd,
+    anchorDay: t.recurrenceAnchorDay,
+  });
+}
+
+/** 生成下一个重复实例；超过结束日期时返回 null（不再生成） */
+function spawnNextRecurrence(t: Todo): Todo | null {
+  const next = scheduleNext(t);
+  if (!next) return null;
+  return {
+    ...t,
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+    dueDate: next,
+    done: false,
+    createdAt: Date.now(),
+    lastNotified: undefined,
+  };
+}
 
 let widgetWindow: BrowserWindow | null = null;
 let panelWindow: BrowserWindow | null = null;
@@ -31,8 +78,37 @@ let reminderWindow: BrowserWindow | null = null;
 let tray: Tray | null = null;
 let reminderTimer: NodeJS.Timeout | null = null;
 let repeatTimer: NodeJS.Timeout | null = null;
-let lastDailyDate = '';
-let lastWeeklyKey = '';
+/** 把 "HH:mm" 解析为分钟数，用于数值比较 */
+function parseHm(value: string): number {
+  const m = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!m) return 8 * 60;
+  const h = Math.min(23, Math.max(0, Number(m[1])));
+  const min = Math.min(59, Math.max(0, Number(m[2])));
+  return h * 60 + min;
+}
+
+/** 提醒去重状态落盘，避免重启后同一提醒重复弹出 */
+const REMINDER_STATE_KEY = 'reminderState';
+function readReminderState(): { daily: string; weekly: string } {
+  try {
+    const raw = store.get(REMINDER_STATE_KEY) as { daily?: string; weekly?: string } | undefined;
+    return { daily: raw?.daily || '', weekly: raw?.weekly || '' };
+  } catch {
+    return { daily: '', weekly: '' };
+  }
+}
+const reminderState = readReminderState();
+let activeOcr: AbortController | null = null;
+let lastDailyDate = reminderState.daily;
+let lastWeeklyKey = reminderState.weekly;
+
+function persistReminderState(): void {
+  try {
+    store.set(REMINDER_STATE_KEY, { daily: lastDailyDate, weekly: lastWeeklyKey });
+  } catch {
+    /* 状态写失败不影响提醒本身 */
+  }
+}
 let shotResolve: ((dataUrl: string | null) => void) | null = null;
 let shotOpenPanel = true;
 let shotPanelWasVisible = false;
@@ -86,8 +162,9 @@ function createWidget() {
   widgetWindow = new BrowserWindow({
     width: w, height: h, frame: false, resizable: false, transparent: true,
     alwaysOnTop: true, skipTaskbar: true, x: bounds.x, y: bounds.y,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+    webPreferences: secureWebPreferences(path.join(__dirname, 'preload.js')),
   });
+  hardenWindow(widgetWindow);
   widgetWindow.loadURL(rendererUrl('widget'));
   widgetWindow.on('closed', () => { widgetWindow = null; });
 }
@@ -98,8 +175,9 @@ function createPanel() {
   panelWindow = new BrowserWindow({
     width: b?.width ?? 920, height: b?.height ?? 660, minWidth: 760, minHeight: 520,
     x: b?.x, y: b?.y, frame: false, titleBarStyle: 'hidden', transparent: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+    webPreferences: secureWebPreferences(path.join(__dirname, 'preload.js')),
   });
+  hardenWindow(panelWindow);
   panelWindow.loadURL(rendererUrl('panel'));
   const saveBounds = () => {
     if (!panelWindow || panelWindow.isDestroyed() || panelWindow.isMinimized()) return;
@@ -171,6 +249,7 @@ function showCatBubbleWindow(text: string) {
   bubbleWindow = new BrowserWindow({
     x: Math.round(x), y: Math.round(y), width: w, height: h,
     transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, resizable: false, focusable: false,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false },
   });
   bubbleWindow.loadURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
   bubbleWindow.once('closed', () => { bubbleWindow = null; });
@@ -264,9 +343,10 @@ async function startScreenshot(openPanelOnCommit = true): Promise<string | null>
       shotWindow = new BrowserWindow({
         x: display.bounds.x, y: display.bounds.y, width: display.bounds.width, height: display.bounds.height,
         frame: false, fullscreen: true, alwaysOnTop: true, skipTaskbar: true, show: false, transparent: true,
-        webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+        webPreferences: secureWebPreferences(path.join(__dirname, 'preload.js')),
       });
       const win = shotWindow;
+      hardenWindow(win);
       shotWindow.loadURL(rendererUrl('screenshot'));
       shotWindow.once('ready-to-show', () => {
         win.webContents.send(IPC.shotRealtime, shotRealtime);
@@ -340,14 +420,51 @@ function showReminderPopup(title: string, body: string) {
   reminderWindow = new BrowserWindow({
     width: 380, height: 220, frame: false, resizable: false, alwaysOnTop: true,
     skipTaskbar: true, transparent: true,
-    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true },
+    webPreferences: secureWebPreferences(path.join(__dirname, 'preload.js')),
   });
+  hardenWindow(reminderWindow);
   reminderWindow.loadURL(rendererUrl('reminder'));
   reminderWindow.webContents.once('did-finish-load', () => reminderWindow?.webContents.send(IPC.reminderData, pendingReminder));
   reminderWindow.on('closed', () => { reminderWindow = null; });
 }
 
 function stopRepeat() { if (repeatTimer) { clearInterval(repeatTimer); repeatTimer = null; } pendingReminder = null; }
+
+// 「稍后提醒」：间隔递增 + 次数上限，避免用户一直点稍后却被无限打扰
+const SNOOZE_STEPS_MIN = [10, 20, 40];
+let snoozeCount = 0;
+let snoozeTimer: NodeJS.Timeout | null = null;
+
+function cancelSnooze() {
+  if (snoozeTimer) { clearTimeout(snoozeTimer); snoozeTimer = null; }
+}
+
+function resetSnooze() {
+  cancelSnooze();
+  snoozeCount = 0;
+}
+
+function snoozeReminder() {
+  const pending = pendingReminder;
+  reminderWindow?.close();
+  if (!pending) return;
+  cancelSnooze();
+  if (snoozeCount >= SNOOZE_STEPS_MIN.length) {
+    // 达到上限：转系统通知收尾，不再占用屏幕
+    const limit = SNOOZE_STEPS_MIN.length;
+    stopRepeat();
+    snoozeCount = 0;
+    systemNotify(pending.title, `${pending.body}\n\n（已推迟 ${limit} 次，本次提醒到此结束）`);
+    return;
+  }
+  const minutes = SNOOZE_STEPS_MIN[snoozeCount];
+  snoozeCount += 1;
+  snoozeTimer = setTimeout(() => {
+    snoozeTimer = null;
+    if (getSettings().popupReminderEnabled) showReminderPopup(pending.title, pending.body);
+    else systemNotify(pending.title, pending.body);
+  }, minutes * 60 * 1000);
+}
 function startRepeat() {
   if (repeatTimer) clearInterval(repeatTimer);
   const minutes = Math.max(1, getSettings().repeatIntervalMinutes || 10);
@@ -364,33 +481,44 @@ function fireReminder(title: string, body: string) {
   const settings = getSettings();
   if (settings.popupReminderEnabled) { showReminderPopup(title, body); playReminderSound(); }
   else systemNotify(title, body);
+  resetSnooze();
   if (settings.repeatReminderEnabled) startRepeat();
 }
 
 function checkReminders() {
   const settings = getSettings();
   const now = new Date();
-  const timeKey = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const seenAt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const dateKey = seenAt;
+  // 用「分钟数」比较时间，避免 "9:00" >= "08:00" 为 false 的字符串比较陷阱
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  const atOrAfter = (hhmm: string | undefined, fallback: string): boolean => {
+    const raw = (hhmm || fallback).trim();
+    const m = /^(\d{1,2}):(\d{2})$/.exec(raw);
+    if (!m) return minutes >= parseHm(fallback);
+    return minutes >= Number(m[1]) * 60 + Number(m[2]);
+  };
   const todos = getTodos().filter(t => !t.done);
 
-  if (settings.dailyReminderEnabled && timeKey >= settings.dailyReminderTime && lastDailyDate !== dateKey) {
+  if (settings.dailyReminderEnabled && atOrAfter(settings.dailyReminderTime, '08:00') && lastDailyDate !== dateKey) {
     const todayTodos = todos.filter(t => t.dueDate === dateKey || (t.dueDate && daysLeft(t.dueDate, now) <= 1));
     fireReminder('今日待办', todayTodos.length ? todayTodos.map(t => `· ${t.title}`).join('\n') : '今天没有待办，轻松一下！');
     lastDailyDate = dateKey;
+    persistReminderState();
   }
 
-  if (settings.weeklyReminderEnabled && now.getDay() === 1 && timeKey >= settings.dailyReminderTime) {
+  if (settings.weeklyReminderEnabled && now.getDay() === (settings.weeklyReminderWeekday ?? 1) && atOrAfter(settings.weeklyReminderTime, '08:00')) {
     const weekKey = `W${dateKey}`;
     if (lastWeeklyKey !== weekKey) {
       const info = currentWeekInfo(getCalendar(), now);
       const weekTodos = todos.filter(t => t.dueDate >= info.week.startDate && t.dueDate <= info.week.endDate);
       fireReminder(`本周工作安排 · 第${info.week.week}周`, weekTodos.length ? weekTodos.map(t => `· ${t.title}`).join('\n') : '本周暂无待办');
       lastWeeklyKey = weekKey;
+      persistReminderState();
     }
   }
 
-  if (settings.criticalReminderEnabled && timeKey >= '08:00') {
+  if (settings.criticalReminderEnabled && atOrAfter(settings.criticalReminderTime, '08:00')) {
     const critical = todos.filter(t => t.dueDate && daysLeft(t.dueDate, now) <= 1 && t.lastNotified !== dateKey);
     if (critical.length) {
       fireReminder('临界提醒', critical.map(t => `· ${t.title}（${t.dueDate === dateKey ? '今天截止' : '明天截止'}）`).join('\n'));
@@ -403,7 +531,7 @@ function checkReminders() {
 
 // ============ 小窗位置/尺寸：自由拖动、边界约束、展开收拢 ============
 function widgetWidth(): number {
-  return getSettings().widgetSize === 'wide' ? 340 : 272;
+  return WIDGET_WIDTHS[getSettings().widgetSize === 'wide' ? 'wide' : 'standard'];
 }
 
 function clampWidgetPosition(x: number, y: number, w: number, h: number): { x: number; y: number } {
@@ -438,7 +566,9 @@ function widgetMode(): 'pet' | 'card' {
 function targetWidgetRect(expanded: boolean): { x: number; y: number; width: number; height: number } {
   if (!expanded) return { x: widgetAnchor.x, y: widgetAnchor.y, width: petSize(), height: petSize() };
   const w = widgetWidth();
-  const h = Math.max(120, Math.min(720, Math.round(widgetContentHeight)));
+  const workAreaH = screen.getPrimaryDisplay().workArea.height;
+  const maxH = Math.max(320, Math.min(900, workAreaH - 80));
+  const h = Math.max(120, Math.min(maxH, Math.round(widgetContentHeight)));
   // 猫固定在卡片窗口的右上角：y 不做上移，避免顶部被 clamp 后猫瞬移
   return { x: widgetAnchor.x + petSize() - w, y: widgetAnchor.y, width: w, height: h };
 }
@@ -558,7 +688,10 @@ function monitorWidgetHover() {
 
 function animateWidgetHeight(target: number) {
   if (!widgetExpanded || !widgetWindow || widgetWindow.isDestroyed()) return;
-  const h = Math.max(120, Math.min(720, Math.round(target)));
+  // 上限放宽到屏幕工作区高度，避免待办多时被硬截断
+  const workAreaH = screen.getPrimaryDisplay().workArea.height;
+  const maxH = Math.max(320, Math.min(900, workAreaH - 80));
+  const h = Math.max(120, Math.min(maxH, Math.round(target)));
   if (Math.abs(h - widgetContentHeight) <= 4) return;
   widgetContentHeight = h;
   // 展开/收拢补间期间忽略 ResizeObserver 的高度回传，避免打断 280ms 动画
@@ -635,14 +768,28 @@ async function readScheduleSource(filePath: string): Promise<{ text: string; hin
 
 function setupIPC() {
   ipcMain.handle(IPC.getTodos, () => getTodos());
-  ipcMain.handle(IPC.addTodo, (_e, todo) => { const list = getTodos(); list.unshift(todo); saveTodos(list); return list; });
+  ipcMain.handle(IPC.addTodo, (_e, todo) => { const list = getTodos(); list.unshift(sanitizeNewTodo(todo)); saveTodos(list); return list; });
+  ipcMain.handle(IPC.addTodos, (_e, list: unknown) => {
+    const incoming = Array.isArray(list) ? list : [];
+    if (incoming.length === 0) return 0;
+    const existing = getTodos();
+    const ids = new Set(existing.map((t) => t.id));
+    const added = incoming
+      .map((raw) => sanitizeNewTodo(raw))
+      .filter((t) => !ids.has(t.id) && t.title.trim() && t.dueDate);
+    if (added.length === 0) return 0;
+    // 单次写入：先统一 unshift，再一次性落盘
+    saveTodos([...added.reverse(), ...existing]);
+    return added.length;
+  });
   ipcMain.handle(IPC.updateTodo, (_e, todo) => {
     const list = getTodos(); const i = list.findIndex(t => t.id === todo.id);
     if (i >= 0) {
       const old = list[i];
       if (todo.done && !old.done && old.recurrence && old.recurrence !== 'none' && old.dueDate) {
         list[i] = { ...old, done: true };
-        list.unshift({ ...old, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(old.dueDate, old.recurrence!, old.skipDates || [], { interval: old.recurrenceInterval, weekday: old.recurrenceWeekday }), done: false, createdAt: Date.now(), lastNotified: undefined });
+        const spawned = spawnNextRecurrence(old);
+        if (spawned) list.unshift(spawned);
       } else list[i] = todo;
     }
     saveTodos(list); return list;
@@ -653,11 +800,20 @@ function setupIPC() {
     if (idx < 0) return list;
     const t = list[idx];
     if (mode === 'skip') {
-      const next = nextRecurrenceDate(t.dueDate, t.recurrence || 'weekly', [...(t.skipDates || []), t.dueDate], { interval: t.recurrenceInterval, weekday: t.recurrenceWeekday });
-      list[idx] = { ...t, dueDate: next, skipDates: [...(t.skipDates || []), t.dueDate], lastNotified: undefined };
+      const skipDates = [...(t.skipDates || []), t.dueDate].slice(-200);
+      const next = nextRecurrenceDate(t.dueDate, t.recurrence || 'weekly', skipDates, {
+        interval: t.recurrenceInterval,
+        weekday: t.recurrenceWeekday,
+        endDate: t.recurrenceEnd,
+        anchorDay: t.recurrenceAnchorDay,
+      });
+      list[idx] = next
+        ? { ...t, dueDate: next, skipDates, lastNotified: undefined }
+        : { ...t, done: true, recurrence: 'none' };
     } else if (mode === 'series' && t.recurrence && t.recurrence !== 'none' && t.dueDate) {
       list[idx] = { ...t, done: true };
-      list.unshift({ ...t, id: `${Date.now()}-${Math.random()}`, dueDate: nextRecurrenceDate(t.dueDate, t.recurrence, t.skipDates || [], { interval: t.recurrenceInterval, weekday: t.recurrenceWeekday }), done: false, createdAt: Date.now(), lastNotified: undefined });
+      const spawned = spawnNextRecurrence(t);
+      if (spawned) list.unshift(spawned);
     } else if (mode === 'end') {
       list[idx] = { ...t, done: true, recurrence: 'none', recurrenceEnd: undefined };
     } else {
@@ -740,19 +896,53 @@ function setupIPC() {
 
   ipcMain.handle(IPC.registerSystemReminder, () => registerSystemReminders());
   ipcMain.handle(IPC.unregisterSystemReminder, async () => { await unregisterSystemReminders(); return true; });
-  ipcMain.handle(IPC.uninstallApp, async () => {
+  ipcMain.handle(IPC.uninstallApp, async (_e, keepData?: boolean) => {
     await unregisterSystemReminders();
     app.setLoginItemSettings({ openAtLogin: false });
 
     if (!app.isPackaged) return true;
 
+    // 保留数据时，先导出一份完整备份到桌面，避免用户在重装前丢失内容
+    if (keepData) {
+      try {
+        const stamp = new Date().toISOString().slice(0, 10);
+        const backupPath = path.join(app.getPath('desktop'), `待办提醒-卸载备份-${stamp}.json`);
+        fs.writeFileSync(backupPath, JSON.stringify(exportAll(), null, 2), 'utf-8');
+        logEvent('INFO', 'uninstall backup written', { backupPath });
+      } catch (e: unknown) {
+        logEvent('ERROR', 'uninstall backup failed', e instanceof Error ? e.message : String(e));
+      }
+    }
+
     const installDir = path.dirname(process.execPath);
-    const uninstaller = fs.readdirSync(installDir).find(f => /^Uninstall .*\.exe$/i.test(f));
+    let uninstaller: string | undefined;
+    try {
+      uninstaller = fs.readdirSync(installDir).find((f) => /^Uninstall .*\.exe$/i.test(f));
+    } catch {
+      uninstaller = undefined;
+    }
     if (uninstaller) {
       try {
         const child = spawn(path.join(installDir, uninstaller), ['/S'], { detached: true, windowsHide: true, stdio: 'ignore' });
         child.unref();
-      } catch (e: any) { logEvent('ERROR', 'uninstaller launch failed', e.message); }
+      } catch (e: unknown) {
+        logEvent('ERROR', 'uninstaller launch failed', e instanceof Error ? e.message : String(e));
+      }
+    } else {
+      logEvent('WARN', 'uninstaller not found, data will be kept', { installDir });
+      return true;
+    }
+
+    if (keepData) {
+      // 仅清理缓存与日志，保留 todos.json 等业务数据
+      const dataDir = app.getPath('userData');
+      setTimeout(() => {
+        for (const name of ['logs', 'ocr-tmp', 'Cache', 'GPUCache', 'Code Cache']) {
+          try { fs.rmSync(path.join(dataDir, name), { recursive: true, force: true }); } catch { /* ignore */ }
+        }
+        app.quit();
+      }, 1800);
+      return true;
     }
 
     const dataDir = app.getPath('userData');
@@ -766,14 +956,22 @@ function setupIPC() {
   });
 
   ipcMain.handle(IPC.ocrImage, async (_e, imageBase64) => {
-    const s = getSettings();
-    if (s.aiApiKey && s.aiConsent) {
-      try {
-        const aiText = await recognizeImageText(s, imageBase64);
-        if (aiText) return aiText;
-      } catch { /* 降级到本地 OCR */ }
+    // 每次识别独立可取消，避免上一次超时任务拖住新任务
+    const controller = new AbortController();
+    activeOcr?.abort();
+    activeOcr = controller;
+    try {
+      const s = getSettings();
+      if (s.aiApiKey && s.aiConsent) {
+        try {
+          const aiText = await recognizeImageText(s, imageBase64);
+          if (aiText) return aiText;
+        } catch { /* 降级到本地 OCR */ }
+      }
+      return await recognizeImage(imageBase64, { signal: controller.signal });
+    } finally {
+      if (activeOcr === controller) activeOcr = null;
     }
-    return recognizeImage(imageBase64);
   });
   ipcMain.handle(IPC.extractTodos, async (_e, text, imageBase64) => {
     const settings = getSettings();
@@ -855,9 +1053,19 @@ function setupIPC() {
   ipcMain.handle(IPC.importData, async (_e, mode: 'merge' | 'replace' = 'merge') => {
     const result = await dialog.showOpenDialog({ properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }] });
     if (result.canceled || !result.filePaths[0]) return false;
-    const data = JSON.parse(fs.readFileSync(result.filePaths[0], 'utf-8'));
-    if (mode === 'replace') replaceBackup(data); else mergeBackup(data);
-    return true;
+    let data: unknown;
+    try {
+      const raw = fs.readFileSync(result.filePaths[0], 'utf-8');
+      data = JSON.parse(raw);
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : '未知错误';
+      logEvent('ERROR', 'import parse failed', msg);
+      throw new Error(`备份文件无法解析：${msg}`);
+    }
+    const report = mode === 'replace' ? replaceBackup(data) : mergeBackup(data);
+    if (report.errors.length) throw new Error(report.errors.join('；'));
+    logEvent('INFO', 'import applied', { mode, applied: report.applied, repaired: report.repaired });
+    return { ok: true, mode, applied: report.applied, repaired: report.repaired, warnings: report.warnings };
   });
 
   ipcMain.on(IPC.widgetOpacity, (_e, opacity) => {
@@ -921,12 +1129,12 @@ function setupIPC() {
   ipcMain.on(IPC.shotCommit, (_e, rect) => { commitShot(rect); });
   ipcMain.on(IPC.shotCancel, () => cancelShot());
 
-  ipcMain.on(IPC.reminderDismiss, () => { stopRepeat(); reminderWindow?.close(); });
-  ipcMain.on(IPC.reminderSnooze, () => { reminderWindow?.close(); if (!repeatTimer) startRepeat(); });
+  ipcMain.on(IPC.reminderDismiss, () => { resetSnooze(); stopRepeat(); reminderWindow?.close(); });
+  ipcMain.on(IPC.reminderSnooze, () => { snoozeReminder(); });
 
   ipcMain.on(IPC.windowMinimize, () => panelWindow?.minimize());
   ipcMain.on(IPC.windowClose, () => panelWindow?.close());
-  ipcMain.on(IPC.openExternal, (_e, url) => shell.openExternal(url));
+  ipcMain.on(IPC.openExternal, (_e, url) => { openExternalSafe(url); });
   ipcMain.on(IPC.openPanel, (_e, view) => {
     if (!panelWindow || panelWindow.isDestroyed()) {
       createPanel();
@@ -959,9 +1167,11 @@ app.on('second-instance', () => {
 
 app.whenReady().then(() => {
   runMigrations();
+  cleanOcrTemp();
   consumeBackgroundNotifications();
   logEvent('INFO', 'app start', { version: app.getVersion() });
   telemetry('app_start');
+  installPermissionPolicies();
   setupIPC(); createWidget(); createTray(); registerShortcut(); syncGlobalInput();
   widgetHoverTimer = setInterval(monitorWidgetHover, 120);
   if (app.isPackaged && getSettings().autoCheckUpdate) {

@@ -45,6 +45,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const [recurrence, setRecurrence] = useState<Recurrence>('none');
   const [recurrenceInterval, setRecurrenceInterval] = useState(2);
   const [recurrenceWeekday, setRecurrenceWeekday] = useState(1);
+  const [recurrenceAnchorDay, setRecurrenceAnchorDay] = useState<number | undefined>(undefined);
   const [recurrenceEnd, setRecurrenceEnd] = useState('');
   const [showUndo, setShowUndo] = useState(false);
   const dragId = useRef<string | null>(null);
@@ -52,7 +53,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
 
   const resetForm = () => {
     setTitle(''); setDueDate(''); setCategory('工作'); setPriority('normal');
-    setNote(''); setSubtaskText(''); setRecurrence('none'); setRecurrenceInterval(2); setRecurrenceWeekday(1); setRecurrenceEnd(''); setEditing(null);
+    setNote(''); setSubtaskText(''); setRecurrence('none'); setRecurrenceInterval(2); setRecurrenceWeekday(1); setRecurrenceEnd(''); setRecurrenceAnchorDay(undefined); setEditing(null);
   };
 
   const submit = async () => {
@@ -78,15 +79,20 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
       const old = oldSubs.find(o => o.title === s);
       return old ? { ...old } : { id: `${Date.now()}-${i}`, title: s, done: false };
     });
+    // 每月重复保留首次设置的锚定日；未设置时从截止日期推断
+    const anchorDay = finalRecurrence === 'monthly'
+      ? (recurrenceAnchorDay ?? (finalDate ? Number(finalDate.slice(8, 10)) : undefined))
+      : undefined;
     const repeatFields = {
       recurrence: finalRecurrence,
       recurrenceInterval: finalRecurrence === 'everyNDays' ? Math.max(1, Math.round(finalInterval)) : undefined,
       recurrenceWeekday: finalRecurrence === 'weekday' ? Math.max(0, Math.min(6, Math.round(finalWeekday))) : undefined,
-      recurrenceEnd: recurrenceEnd || undefined,
+      recurrenceEnd: finalRecurrence !== 'none' && recurrenceEnd ? recurrenceEnd : undefined,
+      recurrenceAnchorDay: anchorDay,
     };
     const todo: Todo = editing
       ? { ...editing, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, ...repeatFields, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined }
-      : { id: `${Date.now()}-${Math.random()}`, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, ...repeatFields, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined, done: false, createdAt: Date.now(), order: todos.length };
+      : { id: `${Date.now()}-${Math.random()}`, title: finalTitle, dueDate: finalDate, category: finalCat, priority: finalPri, ...repeatFields, note: finalNote || undefined, subtasks: subtasks.length ? subtasks : undefined, done: false, createdAt: Date.now(), order: todos.reduce((m, x) => Math.max(m, x.order ?? 0), 0) + 1 };
     if (editing) await api().updateTodo(todo); else await api().addTodo(todo);
     resetForm(); onReload(); onDone?.();
   };
@@ -94,7 +100,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const startEdit = (t: Todo) => {
     setEditing(t); setTitle(t.title); setDueDate(t.dueDate); setCategory(t.category); setPriority(t.priority);
     setNote(t.note || ''); setSubtaskText((t.subtasks || []).map(s => s.title).join('\n'));
-    setRecurrence(t.recurrence || 'none'); setRecurrenceInterval(t.recurrenceInterval || 2); setRecurrenceWeekday(t.recurrenceWeekday ?? 1); setRecurrenceEnd(t.recurrenceEnd || '');
+    setRecurrence(t.recurrence || 'none'); setRecurrenceInterval(t.recurrenceInterval || 2); setRecurrenceWeekday(t.recurrenceWeekday ?? 1); setRecurrenceEnd(t.recurrenceEnd || ''); setRecurrenceAnchorDay(t.recurrenceAnchorDay);
   };
 
   const todayKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
@@ -111,6 +117,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   };
 
   const filtered = todos.filter(t => {
+    // 「今日聚焦」按周内窗口取数（含逾期），分组时再细分为 逾期/今天/明天/本周稍后
     if (filter === 'today' && (!t.dueDate || t.done || t.dueDate > weekEndKey)) return false;
     if (filter === 'all' && t.done) return false;
     if (filter === 'done' && !t.done) return false;
@@ -195,44 +202,44 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
         <h2>{t('todos')}</h2>
       </div>
 
-      {showUndo && <div className="notice success"><UndoIcon size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />已删除事项<button className="btn btn-ghost" style={{ padding: '3px 8px', marginLeft: 8 }} onClick={async () => { await api().undoDelete(); onReload(); setShowUndo(false); }}>撤销</button></div>}
+      {showUndo && <div role="status" aria-live="polite" className="notice success"><UndoIcon size={13} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 5 }} />已删除事项<button className="btn btn-ghost" style={{ padding: '3px 8px', marginLeft: 8 }} onClick={async () => { await api().undoDelete(); onReload(); setShowUndo(false); }}>撤销</button></div>}
 
       <div className="card">
         <h3>{editing ? t('editing') : t('quickAdd')}</h3>
         <div className="form-row">
           <div className="form-group" style={{ flex: 3 }}>
-            <label>{t('title')}</label>
-            <input ref={focusRef} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="例如：周五交阶段测评成绩 #工作 !高（可直接解析）" />
+            <label htmlFor="todo-title">{t('title')}</label>
+            <input id="todo-title" ref={focusRef} value={title} onChange={e => setTitle(e.target.value)} onKeyDown={e => e.key === 'Enter' && submit()} placeholder="例如：周五交阶段测评成绩 #工作 !高（可直接解析）" />
           </div>
           <div className="form-group">
-            <label>{t('dueDate')}</label>
-            <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+            <label htmlFor="todo-due">{t('dueDate')}</label>
+            <input id="todo-due" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
           </div>
         </div>
         <div className="form-row">
-          <div className="form-group"><label>{t('category')}</label><select value={category} onChange={e => setCategory(e.target.value as Category)}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
-          <div className="form-group"><label>{t('priority')}</label><select value={priority} onChange={e => setPriority(e.target.value as Priority)}><option value="high">高</option><option value="normal">普通</option><option value="low">低</option></select></div>
-          <div className="form-group"><label>重复</label><select value={recurrence} onChange={e => setRecurrence(e.target.value as Recurrence)}><option value="none">{t('none')}</option><option value="daily">{t('daily')}</option><option value="workday">{t('workday')}</option><option value="weekly">{t('weekly')}</option><option value="monthly">{t('monthly')}</option><option value="everyNDays">每隔 N 天</option><option value="weekday">每周指定一天</option></select></div>
-          {recurrence === 'everyNDays' && <div className="form-group"><label>间隔天数</label><input type="number" min="1" max="365" value={recurrenceInterval} onChange={e => setRecurrenceInterval(Number(e.target.value))} /></div>}
-          {recurrence === 'weekday' && <div className="form-group"><label>提醒日</label><select value={recurrenceWeekday} onChange={e => setRecurrenceWeekday(Number(e.target.value))}>{['周日','周一','周二','周三','周四','周五','周六'].map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>}
-          {recurrence !== 'none' && <div className="form-group"><label>结束日期（可选）</label><input type="date" value={recurrenceEnd} onChange={e => setRecurrenceEnd(e.target.value)} /></div>}
+          <div className="form-group"><label htmlFor="todo-category">{t('category')}</label><select id="todo-category" value={category} onChange={e => setCategory(e.target.value as Category)}>{CATEGORIES.map(c => <option key={c}>{c}</option>)}</select></div>
+          <div className="form-group"><label htmlFor="todo-priority">{t('priority')}</label><select id="todo-priority" value={priority} onChange={e => setPriority(e.target.value as Priority)}><option value="high">高</option><option value="normal">普通</option><option value="low">低</option></select></div>
+          <div className="form-group"><label htmlFor="todo-recurrence">重复</label><select id="todo-recurrence" value={recurrence} onChange={e => setRecurrence(e.target.value as Recurrence)}><option value="none">{t('none')}</option><option value="daily">{t('daily')}</option><option value="workday">{t('workday')}</option><option value="weekly">{t('weekly')}</option><option value="monthly">{t('monthly')}</option><option value="everyNDays">每隔 N 天</option><option value="weekday">每周指定一天</option></select></div>
+          {recurrence === 'everyNDays' && <div className="form-group"><label htmlFor="todo-interval">间隔天数</label><input id="todo-interval" type="number" min="1" max="365" value={recurrenceInterval} onChange={e => setRecurrenceInterval(Number(e.target.value))} /></div>}
+          {recurrence === 'weekday' && <div className="form-group"><label htmlFor="todo-weekday">提醒日</label><select id="todo-weekday" value={recurrenceWeekday} onChange={e => setRecurrenceWeekday(Number(e.target.value))}>{['周日','周一','周二','周三','周四','周五','周六'].map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>}
+          {recurrence !== 'none' && <div className="form-group"><label htmlFor="todo-recur-end">结束日期（可选）</label><input id="todo-recur-end" type="date" min={dueDate || undefined} value={recurrenceEnd} onChange={e => setRecurrenceEnd(e.target.value)} aria-describedby="recur-end-hint" /></div>}
           <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
             <button className="btn btn-primary" onClick={submit}>{editing ? '保存修改' : '添加'}</button>
             {editing && <button className="btn btn-ghost" onClick={resetForm}>取消</button>}
           </div>
         </div>
         <div className="form-group stacked">
-          <label>备注（卡片中展开显示）</label>
-          <textarea value={note} onChange={e => setNote(e.target.value)} placeholder="补充说明、地点、参与人员…" style={{ minHeight: 52 }} />
+          <label htmlFor="todo-note">备注（卡片中展开显示）</label>
+          <textarea id="todo-note" value={note} onChange={e => setNote(e.target.value)} placeholder="补充说明、地点、参与人员…" style={{ minHeight: 52 }} />
         </div>
         <div className="form-group stacked">
-          <label>子任务（每行一个，编辑时会保留已勾选状态）</label>
-          <textarea value={subtaskText} onChange={e => setSubtaskText(e.target.value)} placeholder={'收集材料\n撰写初稿\n提交审核'} style={{ minHeight: 52 }} />
+          <label htmlFor="todo-subtasks">子任务（每行一个，编辑时会保留已勾选状态）</label>
+          <textarea id="todo-subtasks" value={subtaskText} onChange={e => setSubtaskText(e.target.value)} placeholder={'收集材料\n撰写初稿\n提交审核'} style={{ minHeight: 52 }} />
         </div>
       </div>
 
       <div className="form-group search-wrap">
-        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索标题、备注、分类、子任务…" style={{ paddingLeft: 32, paddingRight: query ? 32 : 10 }} />
+        <input value={query} onChange={e => setQuery(e.target.value)} placeholder="搜索标题、备注、分类、子任务…" aria-label="搜索待办" style={{ paddingLeft: 32, paddingRight: query ? 32 : 10 }} />
         <SearchIcon size={14} style={{ position: 'absolute', left: 10, bottom: 9, color: 'var(--muted)' }} />
         {query && <button className="search-clear" aria-label="清除搜索" onClick={() => setQuery('')}>×</button>}
       </div>
@@ -250,7 +257,8 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
         {filter === 'today' ? (
           <>
             {([
-              [t('todayFocus'), (i: Todo) => !!i.dueDate && i.dueDate <= todayKey],
+              ['逾期未处理', (i: Todo) => !!i.dueDate && i.dueDate < todayKey],
+              [t('todayFocus'), (i: Todo) => i.dueDate === todayKey],
               [t('tomorrow'), (i: Todo) => i.dueDate === tomorrowKey],
               [t('weekLater'), (i: Todo) => !!i.dueDate && i.dueDate > tomorrowKey && i.dueDate <= weekEndKey],
             ] as [string, (i: Todo) => boolean][]).map(([label, match]) => {

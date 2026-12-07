@@ -3,6 +3,7 @@ import { safeStorage } from 'electron';
 import { DEFAULT_SETTINGS, type CalendarData, type NotificationRecord, type ScheduleData, type Settings, type ShiftData, type Todo } from '../shared/types';
 import { DEFAULT_CALENDAR } from '../shared/calendar-data';
 import { DEFAULT_SCHEDULE } from '../shared/schedule';
+import { BACKUP_VERSION, validateBackup } from './backup-validation';
 
 interface StoreSchema {
   todos: Todo[];
@@ -11,9 +12,11 @@ interface StoreSchema {
   schedule: ScheduleData;
   shiftSchedule: ShiftData;
   notifications: NotificationRecord[];
+  /** 提醒触发去重（每日/每周），持久化后重启不会重复弹 */
+  reminderState?: { daily: string; weekly: string };
 }
 
-const store = new Store<StoreSchema>({
+export const store = new Store<StoreSchema>({
   defaults: {
     todos: [],
     settings: DEFAULT_SETTINGS,
@@ -133,8 +136,7 @@ export function runMigrations(): void {
     settings = {
       ...DEFAULT_SETTINGS,
       ...settings,
-      petStyle: settings.petStyle || 'cat',
-      schemaVersion: 5,
+        schemaVersion: 5,
     };
     version = 5;
   }
@@ -243,15 +245,42 @@ export function exportAll() {
     schedule: getSchedule(),
     shiftSchedule: getShiftSchedule(),
     notifications: getNotifications(),
-    version: 5,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    app: '待办提醒',
   };
 }
 
-export function importAll(data: Partial<{ todos: Todo[]; settings: Settings; calendar: CalendarData; schedule: ScheduleData; shiftSchedule: ShiftData; notifications: NotificationRecord[] }>): void {
-  if (Array.isArray(data.todos)) store.set('todos', data.todos);
-  if (data.settings) store.set('settings', { ...DEFAULT_SETTINGS, ...data.settings, schemaVersion: 12 });
-  if (data.calendar && Array.isArray(data.calendar.weeks)) store.set('calendar', { ...data.calendar, parserVersion: data.calendar.parserVersion ?? 1 });
-  if (data.schedule && Array.isArray(data.schedule.entries)) store.set('schedule', { ...DEFAULT_SCHEDULE, ...data.schedule, type: 'course', parserVersion: data.schedule.parserVersion ?? 1 });
-  if (data.shiftSchedule && Array.isArray(data.shiftSchedule.entries)) store.set('shiftSchedule', { ...EMPTY_SHIFT, ...data.shiftSchedule, type: 'shift', members: data.shiftSchedule.members || [], parserVersion: data.shiftSchedule.parserVersion ?? 1 });
-  if (Array.isArray(data.notifications)) store.set('notifications', data.notifications.slice(0, 100));
+export interface ImportReport {
+  /** 实际写入的数据段 */
+  applied: string[];
+  /** 被修复/丢弃的条目数 */
+  repaired: number;
+  warnings: string[];
+  errors: string[];
+}
+
+/**
+ * 导入备份。数据会先经过 schema 校验与逐条清洗，
+ * 单个损坏条目只会被丢弃，不会让整个数据库不可用。
+ */
+export function importAll(raw: unknown): ImportReport {
+  const result = validateBackup(raw);
+  const applied: string[] = [];
+  if (!result.ok) return { applied, repaired: 0, warnings: result.warnings, errors: result.errors };
+
+  const { todos, settings, calendar, schedule, shiftSchedule, notifications } = result.data;
+  if (todos) { store.set('todos', todos); applied.push('待办'); }
+  if (settings) {
+    // 保留当前 schemaVersion，schemaVersion 由迁移阶梯独占管理
+    const current = store.get('settings') as Partial<Settings> | undefined;
+    store.set('settings', { ...DEFAULT_SETTINGS, ...settings, schemaVersion: current?.schemaVersion ?? BACKUP_VERSION });
+    applied.push('设置');
+  }
+  if (calendar) { store.set('calendar', { ...calendar, parserVersion: calendar.parserVersion ?? 1 }); applied.push('计划表'); }
+  if (schedule) { store.set('schedule', { ...DEFAULT_SCHEDULE, ...schedule, type: 'course' }); applied.push('课表'); }
+  if (shiftSchedule) { store.set('shiftSchedule', { ...EMPTY_SHIFT, ...shiftSchedule, type: 'shift' }); applied.push('排班表'); }
+  if (notifications) { store.set('notifications', notifications.slice(0, 100)); applied.push('提醒记录'); }
+
+  return { applied, repaired: result.repaired, warnings: result.warnings, errors: [] };
 }

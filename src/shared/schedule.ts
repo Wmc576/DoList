@@ -60,7 +60,7 @@ function splitCellParts(raw: string): string[] {
 }
 
 function pickLocation(text: string): string | undefined {
-  const m = text.match(/([\u4e00-\u9fa5]{1,6}(?:楼|馆|室|厅|场|厦|机房|实验室|教室|校区)[A-Za-z0-9\-]*|[A-Za-z]{1,4}\d{2,4}[A-Za-z]?|[\u4e00-\u9fa5]{1,2}\d{2,4})/);
+  const m = text.match(/([\u4e00-\u9fa5]{1,6}(?:楼|馆|室|厅|场|厦|机房|实验室|教室|校区)[A-Za-z0-9-]*|[A-Za-z]{1,4}\d{2,4}[A-Za-z]?|[\u4e00-\u9fa5]{1,2}\d{2,4})/);
   return m ? m[1] : undefined;
 }
 

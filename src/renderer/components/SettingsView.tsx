@@ -72,7 +72,16 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const doImport = async () => { setImportMode('ask'); };
   const runImport = async (mode: 'merge' | 'replace') => {
     setImportMode(null);
-    if (await api().importData(mode)) { setMsg('数据已恢复'); onReload(); }
+    try {
+      const report = await api().importData(mode);
+      const parts = [`数据已恢复：${report.applied.join('、') || '无变更'}`];
+      if (report.repaired > 0) parts.push(`已跳过 ${report.repaired} 条异常条目`);
+      if (report.warnings.length) parts.push(report.warnings.join('；'));
+      setMsg(parts.join(' · '));
+      onReload();
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : '导入失败');
+    }
   };
   const doImportCalendar = async () => {
     setMsg('正在解析周期计划，请稍候...');
@@ -98,19 +107,19 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <h2>{t('settings')}</h2>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-ghost" onClick={() => { update(DEFAULT_SETTINGS); setMsg('已恢复默认，正在自动保存'); }}>恢复默认</button>
-          <span className="muted" style={{ fontSize: 11, alignSelf: 'center' }}>{saving ? '正在保存…' : '设置修改后自动保存'}</span>
+          <span className="muted" style={{ fontSize: 12, alignSelf: 'center' }}>{saving ? '正在保存…' : '设置修改后自动保存'}</span>
         </div>
       </div>
-      {msg && <div className="notice success">{msg}</div>}
+      {msg && <div role="status" aria-live="polite" className="notice success">{msg}</div>}
 
       {section('ai', <RobotIcon size={16} /> , t('ai'), <>
         <div className="setting-row"><div><div className="setting-label">API 地址</div><div className="setting-desc">兼容 OpenAI 格式的服务；不填也能用本地识别</div></div><input type="text" value={s.aiBaseUrl} onChange={e => update({ aiBaseUrl: e.target.value })} /></div>
         <div className="setting-row"><div><div className="setting-label">API 密钥</div><div className="setting-hint">仅保存在本机并加密；留空则完全本地处理</div></div><input type="password" value={s.aiApiKey} onChange={e => update({ aiApiKey: e.target.value })} placeholder="sk-..." /></div>
         <div className="setting-row"><div><div className="setting-label">模型名称</div><div className="setting-hint">截图识别需使用支持图片输入的模型</div></div><input type="text" value={s.aiModel} onChange={e => update({ aiModel: e.target.value })} /></div>
-        <div className="notice error" style={{ marginBottom: 0 }}>开启 AI 后，截图与文字会发送到你配置的第三方服务。密钥使用系统加密存储，且默认不启用 AI。</div>
+        <div role="status" aria-live="polite" className="notice error" style={{ marginBottom: 0 }}>开启 AI 后，截图与文字会发送到你配置的第三方服务。密钥使用系统加密存储，且默认不启用 AI。</div>
         <div className="setting-row"><div><div className="setting-label">我同意发送内容到 AI 服务</div><div className="setting-desc">未勾选时始终使用本地 OCR 与本地提取，不联网</div></div><div className={`toggle ${s.aiConsent ? 'on' : ''}`} role="switch" aria-checked={s.aiConsent} onClick={() => update({ aiConsent: !s.aiConsent })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('extractRules')}</div><div className="setting-hint">JSON：分类关键词与优先级词；错误内容会自动忽略</div></div></div>
-        <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 11, fontFamily: 'monospace' }} />
+        <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 12, fontFamily: 'monospace' }} />
         <div className="setting-row"><div><div className="setting-label">自定义词典</div><div className="setting-hint">逗号分隔专有名词，提升切词与标题准确度</div></div></div>
         <textarea value={(() => { try { return (JSON.parse(s.extractRulesJson).dictionary || []).join('，'); } catch { return ''; } })()}
           onChange={e => {
@@ -118,7 +127,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
             try { base = JSON.parse(s.extractRulesJson); } catch { base = DEFAULT_EXTRACT_RULES; }
             update({ extractRulesJson: JSON.stringify({ ...base, dictionary: e.target.value.split(/[,，\n]/).map(x => x.trim()).filter(Boolean) }) });
           }}
-          placeholder="例如：示例机构，工作处，李联系人" style={{ width: '100%', minHeight: 46, fontSize: 11 }} />
+          placeholder="例如：示例机构，工作处，李联系人" style={{ width: '100%', minHeight: 46, fontSize: 12 }} />
       </>)}
 
       {section('appearance', <MonitorIcon size={16} />, t('appearance'), <>
@@ -126,7 +135,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">内容密度</div><div className="setting-desc">紧凑适合小屏，标准更易读</div></div><select value={s.density} onChange={e => update({ density: e.target.value as Settings['density'] })}><option value="standard">标准</option><option value="compact">紧凑</option></select></div>
         <div className="setting-row"><div><div className="setting-label">{t('widgetMode')}</div><div className="setting-desc">{t('widgetModeDesc')}</div></div><select value={s.widgetMode || 'pet'} onChange={e => update({ widgetMode: e.target.value as Settings['widgetMode'] })}><option value="pet">{t('petMode')}</option><option value="card">{t('cardMode')}</option></select></div>
         {(s.widgetMode || 'pet') === 'pet' && <>
-          <div className="setting-row"><div><div className="setting-label">{t('petSize')}</div><div className="setting-desc">{t('petSizeDesc')}</div></div><input type="range" className="range" min="64" max="360" step="2" value={s.petSize || 132} onChange={e => update({ petSize: Number(e.target.value) })} style={{ width: 180 }} /><span className="muted" style={{ fontSize: 11, minWidth: 42 }}>{s.petSize || 132}px</span></div>
+          <div className="setting-row"><div><div className="setting-label">{t('petSize')}</div><div className="setting-desc">{t('petSizeDesc')}</div></div><input type="range" className="range" min="64" max="360" step="2" value={s.petSize || 132} onChange={e => update({ petSize: Number(e.target.value) })} style={{ width: 180 }} /><span className="muted" style={{ fontSize: 12, minWidth: 42 }}>{s.petSize || 132}px</span></div>
           <>
             <div className="setting-row"><div><div className="setting-label">{t('catCoat')}</div><div className="setting-desc">7paws 内置 13 种花色；暹罗猫更接近示例效果</div></div><select value={s.catCoat || 'siamese'} onChange={e => update({ catCoat: e.target.value })}>{CAT_COATS.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}</select></div>
             <div className="setting-row"><div><div className="setting-label">键盘类型</div><div className="setting-desc">桌宠面前的键盘配列，鼠标会跟随左右手设置</div></div><select value={s.catLayout || '65'} onChange={e => update({ catLayout: e.target.value as Settings['catLayout'] })}>{CAT_LAYOUTS.map(l => <option key={l.value} value={l.value}>{l.label}</option>)}</select></div>
@@ -148,7 +157,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
             <div className="setting-row"><div><div className="setting-label">桌宠内核</div><div className="setting-desc">7paws · MIT · 版权所有 © 2026 7wdn</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/7wdn/7paws')}><GithubIcon size={13} />查看开源项目</button></div>
           </>
         </>}
-        <div className="setting-row"><div><div className="setting-label">小窗宽度</div><div className="setting-desc">宽屏可显示更长的标题与备注</div></div><select value={s.widgetSize} onChange={e => update({ widgetSize: e.target.value as Settings['widgetSize'] })}><option value="standard">标准 272px</option><option value="wide">宽屏 340px</option></select></div>
+        <div className="setting-row"><div><div className="setting-label">小窗宽度</div><div className="setting-desc">长标题自适应两行；宽屏再多 80px 用于备注与子任务</div></div><select value={s.widgetSize} onChange={e => update({ widgetSize: e.target.value as Settings['widgetSize'] })}><option value="standard">标准 320px</option><option value="wide">宽屏 400px</option></select></div>
         <div className="setting-row"><div><div className="setting-label">界面语言</div><div className="setting-desc">基础界面语言（词条逐步覆盖）</div></div><select value={s.locale} onChange={e => update({ locale: e.target.value as Settings['locale'] })}><option value="zh-CN">简体中文</option><option value="en-US">English</option></select></div>
         <div className="form-group stacked" style={{ marginTop: 10 }}>
           <label>背景风格</label>
@@ -176,8 +185,15 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
 
       {section('reminder', <BellIcon size={16} />, t('reminder'), <>
         <div className="setting-row"><div><div className="setting-label">每日汇总提醒</div><div className="setting-desc">每天定时弹出当日待办</div></div><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><input type="time" value={s.dailyReminderTime} onChange={e => update({ dailyReminderTime: e.target.value })} /><div className={`toggle ${s.dailyReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.dailyReminderEnabled} onClick={() => update({ dailyReminderEnabled: !s.dailyReminderEnabled })} /></div></div>
-        <div className="setting-row"><div><div className="setting-label">每周汇总提醒</div><div className="setting-desc">每周一弹出本周工作安排</div></div><div className={`toggle ${s.weeklyReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.weeklyReminderEnabled} onClick={() => update({ weeklyReminderEnabled: !s.weeklyReminderEnabled })} /></div>
-        <div className="setting-row"><div><div className="setting-label">临界提醒（按事项）</div><div className="setting-desc">事项在今天/明天截止时单独提醒一次，避免漏做</div></div><div className={`toggle ${s.criticalReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.criticalReminderEnabled} onClick={() => update({ criticalReminderEnabled: !s.criticalReminderEnabled })} /></div>
+        <div className="setting-row"><div><div className="setting-label">每周汇总提醒</div><div className="setting-desc">每周固定一天弹出本周工作安排</div></div><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <select aria-label="每周提醒的星期" value={s.weeklyReminderWeekday} onChange={e => update({ weeklyReminderWeekday: Number(e.target.value) })}>{['周日','周一','周二','周三','周四','周五','周六'].map((d, i) => <option key={d} value={i}>{d}</option>)}</select>
+          <input aria-label="每周提醒时间" type="time" value={s.weeklyReminderTime} onChange={e => update({ weeklyReminderTime: e.target.value })} />
+          <div className={`toggle ${s.weeklyReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.weeklyReminderEnabled} onClick={() => update({ weeklyReminderEnabled: !s.weeklyReminderEnabled })} />
+        </div></div>
+        <div className="setting-row"><div><div className="setting-label">临界提醒（按事项）</div><div className="setting-desc">事项在今天/明天截止时单独提醒一次，避免漏做</div></div><div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <input aria-label="临界提醒时间" type="time" value={s.criticalReminderTime} onChange={e => update({ criticalReminderTime: e.target.value })} />
+          <div className={`toggle ${s.criticalReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.criticalReminderEnabled} onClick={() => update({ criticalReminderEnabled: !s.criticalReminderEnabled })} />
+        </div></div>
         <div className="setting-row"><div><div className="setting-label">系统计划任务提醒</div><div className="setting-desc">通过 Windows 任务计划程序在软件未运行时也能提醒；需以当前用户权限注册，关闭时会自动注销任务</div></div><div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
           <div className={`toggle ${s.systemReminderEnabled ? 'on' : ''}`} role="switch" aria-checked={s.systemReminderEnabled} onClick={async () => {
             const next = !s.systemReminderEnabled;

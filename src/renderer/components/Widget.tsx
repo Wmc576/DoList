@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { api } from '../api';
 import {
-  BACKGROUND_STYLES, CAT_SHAPE_PARAMS, WIDGET_THEMES, daysLeft, formatDueLabel,
+  BACKGROUND_STYLES, CAT_SHAPE_PARAMS, WIDGET_THEMES, WIDGET_WEEK_HORIZON, daysLeft, formatDueLabel,
   type BackgroundStyle, type ExtractedTodo, type ScheduleData, type Settings, type ShiftData, type Todo,
 } from '../../shared/types';
 import {
@@ -67,6 +67,8 @@ export default function Widget() {
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
   const [shiftSchedule, setShiftSchedule] = useState<ShiftData | null>(null);
   const [showUndo, setShowUndo] = useState(false);
+  /** 是否展开「更远」折叠区（默认不占用小窗空间） */
+  const [showLater, setShowLater] = useState(false);
   const [scanDockOpen, setScanDockOpen] = useState(false);
   const [petExpanded, setPetExpanded] = useState(false);
   const [widgetMode, setWidgetMode] = useState<Settings['widgetMode']>('pet');
@@ -297,16 +299,34 @@ export default function Widget() {
   const weekNum = weekInfo?.week?.week ?? '—';
   const themeLabel = BACKGROUND_STYLES.find(t => t.value === settings?.backgroundStyle)?.label ?? '晨雾蓝';
 
-  const activeTodos = todos.filter(t => !t.done && t.dueDate)
-    .slice()
-    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999) || a.dueDate.localeCompare(b.dueDate));
+  // ===== 小窗待办分组 =====
+  // 之前的问题：没有今日待办时，会把「一个月后」的事项也当成主要列表铺满小窗，
+  // 既不紧急也挤掉真正要做的事。现在按时间远近分层，远期只占一行折叠入口。
+  const byOrder = (a: Todo, b: Todo) =>
+    (a.order ?? 999) - (b.order ?? 999) || a.dueDate.localeCompare(b.dueDate);
+  const activeTodos = todos.filter(t => !t.done && t.dueDate).slice().sort(byOrder);
   const todayTodos = activeTodos.filter(t => t.dueDate === todayStr);
-  const upcomingTodos = activeTodos.filter(t => t.dueDate > todayStr);
-  const visiblePool = todayTodos.length ? todayTodos : (upcomingTodos.length ? upcomingTodos : activeTodos);
-  const poolPinned = visiblePool.filter(t => t.pinned);
-  const visible = (poolPinned.length ? poolPinned : visiblePool).slice(0, 8);
-  const visibleLabel = todayTodos.length ? '今日待办' : upcomingTodos.length ? '接下来的待办' : '待办事项';
-  const urgentCount = visible.filter(t => statusOf(t) !== 'normal').length;
+  const overdueTodos = activeTodos.filter(t => daysLeft(t.dueDate) < 0);
+  const tomorrowTodos = activeTodos.filter(t => daysLeft(t.dueDate) === 1);
+  const weekTodos = activeTodos.filter(t => {
+    const d = daysLeft(t.dueDate);
+    return d >= 2 && d <= WIDGET_WEEK_HORIZON;
+  });
+  const laterTodos = activeTodos.filter(t => daysLeft(t.dueDate) > WIDGET_WEEK_HORIZON);
+  const farCount = laterTodos.length;
+  // 主列表：逾期 → 今天 → 明天 → 本周。远期全部收进折叠区。
+  const nearTodos = [...overdueTodos, ...todayTodos, ...tomorrowTodos, ...weekTodos];
+  // 置顶只是「排到最前面」，不能像以前那样把非置顶项全部排除掉 ——
+  // 那样固定一项就会让其它待办从小窗里消失，属于功能性的数据隐藏。
+  const sortPinnedFirst = (list: Todo[]) => [
+    ...list.filter((t) => t.pinned),
+    ...list.filter((t) => !t.pinned),
+  ];
+  const visible = sortPinnedFirst(nearTodos);
+  const shownLater = showLater ? laterTodos : [];
+  const allShown = [...visible, ...shownLater];
+  const visibleLabel = overdueTodos.length ? '待处理' : todayTodos.length ? '今日待办' : nearTodos.length ? '接下来' : '待办事项';
+  const urgentCount = overdueTodos.length + todayTodos.length;
   const todayWeekday = (now.getDay() + 6) % 7 + 1;
   const todayCourses = (schedule?.entries || []).filter(e => e.day === todayWeekday);
   const todayShifts = (shiftSchedule?.entries || []).filter(e => e.date === todayStr);
@@ -345,7 +365,7 @@ export default function Widget() {
   const reorder = async (targetId: string) => {
     const from = dragId.current;
     if (!from || from === targetId) return;
-    const ids = visible.map(t => t.id);
+    const ids = allShown.map(t => t.id);
     const i = ids.indexOf(from); const j = ids.indexOf(targetId);
     if (i < 0 || j < 0) return;
     ids.splice(i, 1); ids.splice(j, 0, from);
@@ -502,42 +522,29 @@ export default function Widget() {
         </div>
         <div className="widget-sub">
           <span className="widget-sub-title"><LayersIcon size={12} />{visibleLabel} · {visible.length} 项</span>
-          {urgentCount > 0 && <span className="widget-urgent">紧急 {urgentCount}</span>}
+          <div className="widget-sub-meta">
+            {urgentCount > 0 && <span className="widget-urgent">待处理 {urgentCount}</span>}
+            {farCount > 0 && <span className="widget-far-hint">{farCount} 项更远</span>}
+          </div>
         </div>
 
-        {scanResults && (
-          <div className="widget-scan-results">
-            <div className="widget-sub-title">{scanNotice || '识别结果'}</div>
-            {scanResults.map((item, i) => (
-              <label key={i} className="scan-item">
-                <input type="checkbox" checked={item.selected}
-                  onChange={e => setScanResults(rs => rs ? rs.map((r, j) => j === i ? { ...r, selected: e.target.checked } : r) : rs)} />
-                <span>{item.title}</span>
-                <small>{item.dueDate || '无日期'}</small>
-              </label>
-            ))}
-            <div className="widget-scan-actions">
-              <button className="btn btn-primary" onClick={saveScan}>保存</button>
-              <button className="btn btn-ghost" onClick={() => { setScanResults(null); setScanImage(null); setScanNotice(''); api().setWidgetExpanded(false); }}>取消</button>
-            </div>
-          </div>
-        )}
         {todayPlan.length > 0 && !scanResults && (
           <div className="widget-plan">
             <div className="widget-plan-title">今日安排</div>
-            {todayPlan.slice(0, 5).map(item => (
+            {todayPlan.slice(0, 4).map(item => (
               <div key={item.id} className="widget-plan-row"><span>{item.time}</span><b>{item.text}</b></div>
             ))}
           </div>
         )}
 
-        {visible.length === 0 ? (
+        <div className="widget-list">
+        {visible.length === 0 && farCount === 0 ? (
           <div className="widget-empty">
             <span className="empty-mark"><CheckIcon size={18} /></span>
             <b>今天没有待办</b>
             <span>点击“添加事项”开始安排</span>
           </div>
-        ) : visible.map((t) => {
+        ) : allShown.map((t, idx) => {
           const st = statusOf(t);
           const doneSubs = (t.subtasks || []).filter(s => s.done).length;
           const isOpen = expanded === t.id;
@@ -566,7 +573,10 @@ export default function Widget() {
               </div>
               <div className="widget-todo-tags">
                 <span className="widget-chip">#{t.category}</span>
-                <span className={`widget-due ${st}`}>{formatDueLabel(t.dueDate)} · {t.dueDate.slice(5)}</span>
+                <span className={`widget-due ${st}`} title={t.dueDate}>
+                  <span className="widget-due-text">{formatDueLabel(t.dueDate)}</span>
+                  <span className="widget-due-date">{t.dueDate.slice(5).replace('-', '/')}</span>
+                </span>
                 {t.priority === 'high' && <span className="widget-priority"><FlagIcon size={10} />高</span>}
                 {t.recurrence && t.recurrence !== 'none' && <span className="widget-recur" title="重复事项"><RepeatIcon size={10} /></span>}
               </div>
@@ -593,6 +603,17 @@ export default function Widget() {
             </div>
           );
         })}
+
+        </div>
+
+        {farCount > 0 && (
+          <button className={`widget-later-toggle ${showLater ? 'open' : ''}`}
+            aria-expanded={showLater}
+            onClick={() => setShowLater(v => !v)}>
+            <ChevronDown size={12} className={`widget-expand-arrow ${showLater ? 'open' : ''}`} />
+            {showLater ? '收起' : `更远 · ${farCount} 项`}
+          </button>
+        )}
 
         {showUndo && (
           <div className="widget-notice undo"><UndoIcon size={12} />已删除<button onClick={undo}>撤销</button></div>

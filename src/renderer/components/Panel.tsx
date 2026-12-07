@@ -27,6 +27,9 @@ export default function Panel() {
   const quickAddRef = useRef<HTMLInputElement>(null);
   const sidebarRef = useRef<HTMLDivElement>(null);
   const [hoverPill, setHoverPill] = useState({ top: 0, height: 42, visible: false, danger: false });
+  // 截图结果统一由面板接收：即使当前不在「智能录入」页，也会带图跳转过去，
+  // 避免用户在别的页面按快捷键后截图"凭空消失"。
+  const [incomingShot, setIncomingShot] = useState<{ dataUrl: string; seq: number } | null>(null);
 
   const reload = async () => {
     const [t, s, c, sch, shift, week] = await Promise.all([api().getTodos(), api().getSettings(), api().getCalendar(), api().getSchedule(), api().getShiftSchedule(), api().getWeekInfo()]);
@@ -59,6 +62,11 @@ export default function Panel() {
       setView('quick-add');
       setTimeout(() => quickAddRef.current?.focus(), 200);
     });
+    api().onShotResult((dataUrl) => {
+      if (!dataUrl) return;
+      setIncomingShot({ dataUrl, seq: Date.now() });
+      setView('smart-input');
+    });
   }, []);
 
   useEffect(() => {
@@ -82,7 +90,7 @@ export default function Panel() {
 
   const t = translator(settings?.locale ?? 'zh-CN');
   const nav = (v: View) => setView(v);
-  const uninstall = async () => { await api().uninstallApp(); };
+  const uninstall = async (keepData: boolean) => { await api().uninstallApp(keepData); };
 
   return (
     <div className="panel" style={settings?.backgroundStyle === 'custom' && settings.backgroundImage ? {
@@ -122,7 +130,7 @@ export default function Panel() {
         <div className="content">
           {view === 'todos' && <TodoView todos={todos} onReload={reload} />}
           {view === 'quick-add' && <TodoView todos={todos} onReload={reload} focusRef={quickAddRef} onDone={() => nav('todos')} />}
-          {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} />}
+          {view === 'smart-input' && <SmartInputView onReload={reload} onDone={() => nav('todos')} incomingShot={incomingShot} />}
           {view === 'calendar' && <CalendarView calendar={calendar} todos={todos} onReload={reload} />}
           {(view === 'course' || view === 'schedule') && <ScheduleView schedule={schedule} onReload={reload} inSemester={weekInfo?.inSemester !== false} />}
           {view === 'shift' && <ShiftView schedule={shiftSchedule} onReload={reload} />}
@@ -133,10 +141,14 @@ export default function Panel() {
       {confirmUninstall && (
         <ConfirmDialog
           title="卸载待办提醒？"
-          message="将清理软件本体、待办数据、缓存、日志和计划任务。此操作不可撤销。"
-          danger confirmText="卸载软件"
+          message="「卸载软件」会连同待办、课表、排班与设置一并删除，且不可恢复，请想清楚再点。若只是暂时不用，请选「保留数据」——它会先在桌面导出一份备份，再保留本地数据，重装后自动接续。"
+          danger
+          confirmText="卸载并删除全部数据"
+          extraText="保留数据卸载"
+          cancelText="取消"
           onCancel={() => setConfirmUninstall(false)}
-          onConfirm={async () => { setConfirmUninstall(false); await uninstall(); }}
+          onExtra={async () => { setConfirmUninstall(false); await uninstall(true); }}
+          onConfirm={async () => { setConfirmUninstall(false); await uninstall(false); }}
         />
       )}
       {settings && !settings.onboarded && <Onboarding settings={settings} onClose={() => setSettings({ ...settings, onboarded: true })} />}

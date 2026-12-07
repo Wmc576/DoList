@@ -63,13 +63,12 @@ function cleanTitle(raw: string): string {
     .trim();
 }
 
-export function extractTodosLocally(text: string, rulesJson?: string): ExtractedTodo[] {
+export function extractTodosLocally(text: string, rulesJson?: string, now: Date = new Date()): ExtractedTodo[] {
   const rules = parseRules(rulesJson);
   const normalized = normalizeInputText(text);
   const sentences = splitSentences(normalized);
   const items: ExtractedTodo[] = [];
   const seen = new Set<string>();
-  const now = new Date();
   let lastContext: { dueDate: string; category: ExtractedTodo['category']; priority: ExtractedTodo['priority'] } | null = null;
 
   for (const sentence of sentences) {

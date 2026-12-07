@@ -87,7 +87,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
           <>
             <div className="cal-head">
               <h3>第 {week.week} 周 · {t('weekRhythm')}</h3>
-              <p>{week.startDate} — {week.endDate}{week.week === weekInfo.week.week && weekInfo.inSemester ? `　（${t('currentWeek')}）` : ''}</p>
+              <p>{week.startDate} — {week.endDate}{week.week === weekInfo.week.week && weekInfo.inSemester ? ` （${t('currentWeek')}）` : ''}</p>
             </div>
             <div className="rhythm-grid">
               <div><span className="muted">{t('all')}</span><b>{weekTodos.length}</b></div>
@@ -148,7 +148,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
 
         <div className="cal-note">
           <b>{t('weekNote')}：</b>{week.note || '本周无特殊备注'}
-          <button className="btn btn-ghost" style={{ float: 'right', padding: '2px 8px', fontSize: 10 }}
+          <button className="btn btn-ghost" style={{ float: 'right', padding: '4px 10px', minHeight: 28, fontSize: 12 }}
             onClick={() => { setNoteDraft(week.note); setEditingGoal(false); setEditingNote(v => !v); }}>{editingNote ? '收起' : '校对'}</button>
           {editingNote && (
             <div style={{ marginTop: 8 }}>
@@ -163,7 +163,7 @@ export default function CalendarView({ calendar, todos, onReload }: Props) {
 
         <div className="cal-note">
           <b>{t('weekGoal')}：</b>{week.goal || '尚未设定本周重点'}
-          <button className="btn btn-ghost" style={{ float: 'right', padding: '2px 8px', fontSize: 10 }}
+          <button className="btn btn-ghost" style={{ float: 'right', padding: '4px 10px', minHeight: 28, fontSize: 12 }}
             onClick={() => { setGoalDraft(week.goal || ''); setEditingNote(false); setEditingGoal(v => !v); }}>{editingGoal ? '收起' : '编辑'}</button>
           {editingGoal && (
             <div style={{ marginTop: 8 }}>

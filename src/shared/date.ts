@@ -15,7 +15,7 @@ export function resolveDate(text: string, now = new Date()): string {
   const iso = (yy: number, mm: number, dd: number) =>
     `${yy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
 
-  let match = text.match(/(20\d{2})\s*[年\/\-]\s*(\d{1,2})\s*[月\/\-]\s*(\d{1,2})\s*日?/);
+  let match = text.match(/(20\d{2})\s*[年/-]\s*(\d{1,2})\s*[月/-]\s*(\d{1,2})\s*日?/);
   if (match) return iso(+match[1], +match[2], +match[3]);
 
   match = text.match(/(\d{1,2})\s*月\s*(\d{1,2})\s*日/);
@@ -24,7 +24,7 @@ export function resolveDate(text: string, now = new Date()): string {
     return iso((m - month) > 6 ? y + 1 : y, month, day);
   }
 
-  match = text.match(/(\d{1,2})\s*[\/\-]\s*(\d{1,2})(?!\s*[\/\-])/);
+  match = text.match(/(\d{1,2})\s*[/-]\s*(\d{1,2})(?!\s*[/-])/);
   if (match) {
     const month = +match[1], day = +match[2];
     return iso((m - month) > 6 ? y + 1 : y, month, day);

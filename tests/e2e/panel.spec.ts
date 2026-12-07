@@ -2,13 +2,13 @@ import { test, expect } from '@playwright/test';
 test('panel renders navigation and today focus', async ({ page }) => {
   await page.addInitScript(() => {
     const noop = () => {};
-    (window as any).electronAPI = {
+    (window as unknown as { electronAPI: Record<string, unknown> }).electronAPI = {
       getTodos: async () => [{ id: '1', title: 'E2E 待办', dueDate: '2026-12-01', category: '工作', priority: 'high', done: false, createdAt: 1 }],
       getSettings: async () => ({ locale: 'zh-CN', onboarded: true, backgroundStyle: 'frost', density: 'standard' }),
       getCalendar: async () => ({ name: '测试计划表', weeks: [{ week: 1, startDate: '2026-11-29', endDate: '2026-12-05', note: '' }] }),
       getSchedule: async () => ({ name: '测试课表', type: 'course', periods: ['第1节'], entries: [{ id: 's1', day: 1, period: 1, title: '语文', location: '三楼301' }] }),
       getShiftSchedule: async () => ({ name: '测试排班表', type: 'shift', members: ['张三'], entries: [{ id: 'sh1', employee: '张三', shift: '早班', date: `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01` }] }),
-      setSchedule: async (s: any) => s, setShiftSchedule: async (s: any) => s,
+      setSchedule: async (s: unknown) => s, setShiftSchedule: async (s: unknown) => s,
       importScheduleFile: async () => null, importShiftFile: async () => null,
       getWeekInfo: async () => ({ week: { week: 1, startDate: '2026-11-29', endDate: '2026-12-05', note: '' }, inSemester: true }),
       getNotifications: async () => [],
@@ -16,7 +16,7 @@ test('panel renders navigation and today focus', async ({ page }) => {
       onShotResult: noop, onShotImage: noop, onShotRealtime: noop,
       onWidgetOpacity: noop, onReminderData: noop,
       setReducedMotion: noop, widgetHover: noop, widgetDragEnd: noop, resizeWidget: noop,
-      updateTodo: async (t: any) => [t], deleteTodo: async () => [], undoDelete: async () => [],
+      updateTodo: async (t: unknown) => [t], deleteTodo: async () => [], undoDelete: async () => [],
       completeTodo: async () => [], reorderTodos: async () => [], addTodo: async () => [],
       markNotificationHandled: async () => [], clearNotifications: async () => true,
       exportIcs: async () => true, exportLogs: async () => true, checkForUpdates: async () => 'ok',

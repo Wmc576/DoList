@@ -5,16 +5,27 @@ import { parseBatchText, type BatchTodo } from '../../shared/batch-import';
 import { FileIcon, MonitorIcon, ScanIcon } from './Icons';
 import { useI18n } from '../hooks/useI18n';
 
-interface Props { onReload(): void; onDone(): void; }
-
-async function recognizeWithTimeout(dataUrl: string, ms = 65000): Promise<string> {
-  return Promise.race([
-    api().ocrImage(dataUrl),
-    new Promise<string>((resolve) => window.setTimeout(() => resolve(''), ms)),
-  ]);
+interface Props {
+  onReload(): void;
+  onDone(): void;
+  /** 由面板统一接收的截图结果，避免离开本页后截图丢失 */
+  incomingShot?: { dataUrl: string; seq: number } | null;
 }
 
-export default function SmartInputView({ onReload, onDone }: Props) {
+/**
+ * OCR 调用的统一入口。
+ * 真正的超时与取消在主进程（ocr-service）完成：超时会 kill powershell 子进程
+ * 或 terminate tesseract worker，这里只负责把异常收敛成空串，避免 UI 卡死。
+ */
+async function recognize(dataUrl: string): Promise<string> {
+  try {
+    return await api().ocrImage(dataUrl);
+  } catch {
+    return '';
+  }
+}
+
+export default function SmartInputView({ onReload, onDone, incomingShot }: Props) {
   const t = useI18n();
   const [text, setText] = useState('');
   const [image, setImage] = useState<string | undefined>();
@@ -27,24 +38,31 @@ export default function SmartInputView({ onReload, onDone }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const batchFileRef = useRef<HTMLInputElement>(null);
 
+  // 截图 → OCR 的统一入口；由面板传入，组件本身不再直接订阅 IPC，
+  // 这样在任意页面截图都不会丢失，也不会重复注册监听。
   useEffect(() => {
-    api().onShotResult(async (dataUrl) => {
-      if (!dataUrl) { setMsg('截图已取消'); return; }
+    if (!incomingShot?.dataUrl) return;
+    let cancelled = false;
+    const run = async () => {
+      const { dataUrl } = incomingShot;
       setImage(dataUrl); setImageFrom('截图');
       setStatus('loading'); setMsg('正在识别文字…');
-      const recognized = await recognizeWithTimeout(dataUrl);
+      const recognized = await recognize(dataUrl);
+      if (cancelled) return;
       setStatus('idle');
       if (recognized) { setText(recognized); setMsg('已自动识别文字，可直接编辑后提取事项'); }
       else setMsg('文字识别失败，请手动输入内容');
-    });
-  }, []);
+    };
+    run();
+    return () => { cancelled = true; };
+  }, [incomingShot?.seq, incomingShot?.dataUrl]);
 
   const onFile = (file: File) => {
     const reader = new FileReader();
     reader.onload = async () => {
       const url = reader.result as string;
       setImage(url); setImageFrom(file.name); setStatus('loading'); setMsg('正在识别文字…');
-      const recognized = await recognizeWithTimeout(url);
+      const recognized = await recognize(url);
       setStatus('idle');
       if (recognized) { setText(recognized); setMsg('已自动识别文字，可直接编辑后提取事项'); }
       else setMsg('已选择图片，可手动输入内容');
@@ -76,15 +94,27 @@ export default function SmartInputView({ onReload, onDone }: Props) {
     reader.readAsText(file, 'utf-8');
   };
   const saveBatch = async () => {
-    for (const r of batchResults) {
-      if (!r.title.trim()) continue;
-      await api().addTodo({
-        id: `${Date.now()}-${Math.random()}`, title: r.title.trim(), dueDate: r.dueDate,
-        category: r.category, priority: r.priority, done: false, createdAt: Date.now(),
-      });
+    const payload = batchResults
+      .filter((r) => r.title.trim())
+      .map((r, i) => ({
+        id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+        title: r.title.trim(),
+        dueDate: r.dueDate,
+        category: r.category,
+        priority: r.priority,
+        done: false,
+        createdAt: Date.now(),
+      }));
+    if (payload.length === 0) { setMsg('没有可保存的条目'); return; }
+    try {
+      // 一次性 IPC 批量写入：避免 N 次全量读写磁盘
+      const added = await api().addTodos(payload);
+      onReload(); setBatchText(''); setBatchResults([]);
+      setMsg(`已批量保存 ${added} 项`);
+      setTimeout(onDone, 800);
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : '批量保存失败');
     }
-    onReload(); setBatchText(''); setBatchResults([]); setMsg(`已批量保存 ${batchResults.length} 项`);
-    setTimeout(onDone, 800);
   };
 
   const updateResult = (i: number, patch: Partial<ExtractedTodo>) => {
@@ -92,17 +122,27 @@ export default function SmartInputView({ onReload, onDone }: Props) {
   };
 
   const save = async () => {
-    for (const r of results) {
-      if (!r.title.trim()) continue;
-      await api().addTodo({
-        id: `${Date.now()}-${Math.random()}`, title: r.title.trim(),
-        dueDate: r.dueDate, category: r.category, priority: r.priority, note: r.note,
-        done: false, createdAt: Date.now(),
-      });
+    const payload = results
+      .filter((r) => r.title.trim())
+      .map((r, i) => ({
+        id: `${Date.now()}-${i}-${Math.random().toString(36).slice(2, 8)}`,
+        title: r.title.trim(),
+        dueDate: r.dueDate,
+        category: r.category,
+        priority: r.priority,
+        note: r.note,
+        done: false,
+        createdAt: Date.now(),
+      }));
+    if (payload.length === 0) { setMsg('没有可保存的条目'); return; }
+    try {
+      const added = await api().addTodos(payload);
+      onReload(); setText(''); setImage(undefined); setResults([]); setStatus('idle');
+      setMsg(added > 1 ? `已保存 ${added} 条待办` : '已保存到待办列表');
+      setTimeout(onDone, 800);
+    } catch (e: unknown) {
+      setMsg(e instanceof Error ? e.message : '保存失败');
     }
-    onReload(); setText(''); setImage(undefined); setResults([]); setStatus('idle');
-    setMsg('已保存到待办列表');
-    setTimeout(onDone, 800);
   };
 
   return (

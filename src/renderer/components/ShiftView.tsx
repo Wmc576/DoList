@@ -119,7 +119,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={importFile}><UploadIcon size={14} />导入排班表</button>
         </div>
       </div>
-      {msg && <div className="notice">{msg}</div>}
+      {msg && <div role="status" aria-live="polite" className="notice">{msg}</div>}
 
       <div className="card">
         <div className="shift-toolbar">

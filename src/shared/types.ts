@@ -25,7 +25,10 @@ export interface Todo {
   /** everyNDays：间隔天数；weekday：0=周日 … 6=周六 */
   recurrenceInterval?: number;
   recurrenceWeekday?: number;
+  /** 重复结束日期（YYYY-MM-DD，含当天）。到期后不再生成新的实例 */
   recurrenceEnd?: string;
+  /** 每月重复的锚定日（1-31）。短月自动取月末，但下一次仍回到锚定日 */
+  recurrenceAnchorDay?: number;
   skipDates?: string[];
   lastNotified?: string;
 }
@@ -104,7 +107,6 @@ export type BackgroundStyle = 'frost' | 'warm' | 'mint' | 'dusk' | 'ocean' | 'ro
 export type Density = 'compact' | 'standard';
 export type WidgetSize = 'standard' | 'wide';
 export type WidgetMode = 'pet' | 'card';
-export type PetStyle = 'cat' | 'glass';
 export type Locale = 'zh-CN' | 'en-US';
 
 export interface Settings {
@@ -113,14 +115,20 @@ export interface Settings {
   aiModel: string;
   opacity: number;
   dailyReminderEnabled: boolean;
+  /** 每日汇总提醒时间，24 小时制 HH:mm */
   dailyReminderTime: string;
   weeklyReminderEnabled: boolean;
+  /** 每周汇总提醒的星期几：0=周日 … 6=周六 */
+  weeklyReminderWeekday: number;
+  /** 每周汇总提醒时间，24 小时制 HH:mm */
+  weeklyReminderTime: string;
   criticalReminderEnabled: boolean;
+  /** 临界提醒的生效时间，24 小时制 HH:mm */
+  criticalReminderTime: string;
   systemReminderEnabled: boolean;
   soundEnabled: boolean;
   soundVolume: number;
   autoLaunch: boolean;
-  calendarPath: string | null;
   screenshotHotkey: string;
   widgetPosition: { x: number; y: number } | null;
   panelBounds: { x: number; y: number; width: number; height: number } | null;
@@ -132,7 +140,6 @@ export interface Settings {
   density: Density;
   widgetSize: WidgetSize;
   widgetMode: WidgetMode;
-  petStyle: PetStyle;
   petSize: number;
   catCoat: string;
   /** 桌面键盘配列：65% / 98% / 104% */
@@ -159,7 +166,6 @@ export interface Settings {
   aiConsent: boolean;
   realtimeCapture: boolean;
   autoCheckUpdate: boolean;
-  edgeSnap: boolean;
   onboarded: boolean;
   schemaVersion: number;
   updateUrl: string;
@@ -208,12 +214,14 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyReminderEnabled: true,
   dailyReminderTime: '08:00',
   weeklyReminderEnabled: true,
+  weeklyReminderWeekday: 1,
+  weeklyReminderTime: '08:00',
   criticalReminderEnabled: true,
+  criticalReminderTime: '08:00',
   systemReminderEnabled: false,
   soundEnabled: false,
   soundVolume: 0.5,
   autoLaunch: false,
-  calendarPath: null,
   screenshotHotkey: 'Alt+A',
   widgetPosition: null,
   panelBounds: null,
@@ -225,7 +233,6 @@ export const DEFAULT_SETTINGS: Settings = {
   density: 'standard',
   widgetSize: 'standard',
   widgetMode: 'pet',
-  petStyle: 'cat',
   petSize: 132,
   catCoat: 'siamese',
   catLayout: '65',
@@ -246,7 +253,6 @@ export const DEFAULT_SETTINGS: Settings = {
   aiConsent: false,
   realtimeCapture: false,
   autoCheckUpdate: true,
-  edgeSnap: true,
   onboarded: false,
   schemaVersion: 12,
   updateUrl: '',
@@ -308,16 +314,31 @@ export const CAT_SHAPE_PARAMS: Record<NonNullable<Settings['catShape']>, Record<
 
 export const CATEGORIES: Category[] = ['工作', '学习', '成员', '个人', '其他'];
 
+/** 小窗宽度：主进程算窗口尺寸、渲染进程算卡片宽度，必须同源，避免两边不一致 */
+export const WIDGET_WIDTHS: Record<'standard' | 'wide', number> = { standard: 320, wide: 400 };
+
+/** 今天之后多少天算「接下来」，超过的收进「更远」折叠区 */
+export const WIDGET_WEEK_HORIZON = 7;
+
 export function daysLeft(dueDate: string, now = new Date()): number {
   const due = new Date(dueDate + 'T00:00:00');
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   return Math.round((due.getTime() - today.getTime()) / 86400000);
 }
 
+/**
+ * 到期文案。
+ * 关键改动：不再对远期事项喊「还剩 30 天」——那既不紧急也制造焦虑，
+ * 改为 8 天以内给天数，超过一周只给相对周次，让「今天/明天」才是视觉重点。
+ */
 export function formatDueLabel(dueDate: string, now = new Date()): string {
   const d = daysLeft(dueDate, now);
   if (d < 0) return `逾期 ${-d} 天`;
   if (d === 0) return '今天截止';
   if (d === 1) return '明天截止';
-  return `还剩 ${d} 天`;
+  if (d === 2) return '后天截止';
+  if (d <= WIDGET_WEEK_HORIZON) return `还剩 ${d} 天`;
+  if (d <= 14) return '下周内';
+  if (d <= 30) return '本月内';
+  return '一个月后';
 }

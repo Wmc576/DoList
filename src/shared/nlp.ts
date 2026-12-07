@@ -49,7 +49,7 @@ export function parseQuickAdd(input: string, now = new Date()): ParsedQuickAdd {
   const note = timeMatch ? timeMatch[1] : undefined;
   const dueDate = resolveDate(text, now);
   const title = text
-    .replace(/(20\d{2}\s*[年\/\-]\s*)?\d{1,2}\s*[月\/\-]\s*\d{1,2}\s*日?(前|之前)?/g, ' ')
+    .replace(/(20\d{2}\s*[年/-]\s*)?\d{1,2}\s*[月/-]\s*\d{1,2}\s*日?(前|之前)?/g, ' ')
     .replace(/(下?[周星期][一二三四五六日天]|今天|明天|后天|月底|月末)(前|之前)?/g, ' ')
     .replace(/(上午|下午|晚上|中午|\d{1,2}[:：]\d{2})/g, ' ')
     .replace(/\s+/g, ' ')

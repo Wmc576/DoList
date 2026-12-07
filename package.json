@@ -1,7 +1,8 @@
 {
   "name": "school-todo-reminder",
-  "version": "1.7.0",
+  "version": "1.9.0",
   "description": "学校工作桌面待办提醒软件",
+  "author": "Wmc576",
   "main": "dist/main/index.js",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:vite\" \"npm:dev:electron\"",
@@ -9,20 +10,26 @@
     "dev:electron": "wait-on http://localhost:5173 && electron .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "build": "npm run test && tsc -p tsconfig.json && tsc -p tsconfig.main.json && vite build && electron-builder"
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.main.json --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write \"src/**/*.{ts,tsx,css,html}\" \"tests/**/*.ts\"",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css,html}\" \"tests/**/*.ts\"",
+    "build:renderer": "vite build",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build": "npm run typecheck && npm run lint && npm run test && npm run build:main && npm run build:renderer && electron-builder"
   },
   "dependencies": {
     "electron-log": "^5.4.4",
     "electron-store": "^8.2.0",
     "electron-updater": "^6.8.11",
     "lunar-javascript": "^1.7.8",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
     "tesseract.js": "^5.1.1",
     "uiohook-napi": "^1.5.5",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.65.1",
     "@types/node": "^20.14.0",
     "@types/react": "^18.3.3",
@@ -31,10 +38,18 @@
     "concurrently": "^8.2.2",
     "electron": "^31.0.0",
     "electron-builder": "^24.13.3",
+    "eslint": "^9.39.4",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.26",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
     "typescript": "^5.5.3",
+    "typescript-eslint": "^8.74.0",
     "vite": "^5.3.3",
     "vitest": "^2.1.9",
-    "wait-on": "^7.2.0"
+    "wait-on": "^7.2.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
   },
   "build": {
     "appId": "com.school.todo.reminder",
@@ -52,7 +67,42 @@
       "dist/renderer/**/*",
       "dist/shared/**/*",
       "vendor/**/*",
-      "assets/**/*"
+      "assets/**/*",
+      "!**/*.map",
+      "!**/README*",
+      "!**/CHANGELOG*",
+      "!**/HISTORY*",
+      "!**/CONTRIBUTING*",
+      "!**/SECURITY*",
+      "!**/docs/**",
+      "!**/*.d.ts.map",
+      "!**/node_modules/**/test/**",
+      "!**/node_modules/**/tests/**",
+      "!**/node_modules/**/__tests__/**",
+      "!**/node_modules/**/docs/**",
+      "!**/node_modules/**/examples/**",
+      "!**/node_modules/**/*.ts",
+      "!**/node_modules/**/*.d.ts",
+      "!node_modules/xlsx/xlsx.mjs",
+      "!node_modules/xlsx/xlsxworker.js",
+      "!node_modules/xlsx/dist/*.mjs",
+      "!node_modules/xlsx/dist/*.min.js",
+      "!node_modules/xlsx/dist/*.extendscript.js",
+      "!node_modules/xlsx/dist/*.zahl.js",
+      "!node_modules/xlsx/dist/*.d.ts",
+      "!node_modules/tesseract.js/dist/**",
+      "!node_modules/tesseract.js-core/tesseract-core.js",
+      "!node_modules/tesseract.js-core/tesseract-core.wasm",
+      "!node_modules/tesseract.js-core/tesseract-core.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.wasm",
+      "!node_modules/tesseract.js-core/tesseract-core-simd.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js",
+      "!node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js",
+      "!node_modules/zlibjs/**",
+      "!**/node_modules/**/*.{c,h,cc,cpp,hpp,o,a,lib}",
+      "!**/node_modules/**/.github/**",
+      "!**/node_modules/**/.bin/**"
     ],
     "extraResources": [
       {
@@ -64,7 +114,9 @@
       "vendor/pdfjs/**/*",
       "assets/ocr.ps1",
       "assets/sounds/**/*",
-      "node_modules/uiohook-napi/**/*"
+      "node_modules/uiohook-napi/**/*",
+      "node_modules/tesseract.js/**/*",
+      "node_modules/tesseract.js-core/**/*"
     ],
     "win": {
       "target": "nsis",
@@ -75,8 +127,13 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": false,
-      "artifactName": "待办提醒 Setup ${version}.${ext}",
       "include": "build/installer.nsh"
-    }
+    },
+    "artifactName": "Dolist-Setup-${version}.${ext}",
+    "electronLanguages": [
+      "zh-CN",
+      "en-US"
+    ],
+    "compression": "maximum"
   }
 }

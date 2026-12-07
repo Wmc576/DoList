@@ -1,9 +1,19 @@
 import type { CalendarData, ExtractedTodo, NotificationRecord, Settings, Todo } from './types';
 
+/** 导入结果：告知用户实际写入了哪些数据段、修复了多少异常条目 */
+export interface ImportReport {
+  ok?: boolean;
+  mode?: 'merge' | 'replace';
+  applied: string[];
+  repaired: number;
+  warnings: string[];
+}
+
 /** 所有 IPC 通道集中定义，避免拼写漂移 */
 export const IPC = {
   getTodos: 'get-todos',
   addTodo: 'add-todo',
+  addTodos: 'add-todos',
   updateTodo: 'update-todo',
   completeTodo: 'complete-todo',
   deleteTodo: 'delete-todo',
@@ -72,6 +82,7 @@ export const IPC = {
 export interface IpcInvokeMap {
   'get-todos': { args: []; result: Todo[] };
   'add-todo': { args: [Todo]; result: Todo[] };
+  'add-todos': { args: [Todo[]]; result: number };
   'update-todo': { args: [Todo]; result: Todo[] };
   'complete-todo': { args: [string, 'once' | 'series' | 'skip' | 'end']; result: Todo[] };
   'delete-todo': { args: [string]; result: Todo[] };
@@ -98,14 +109,14 @@ export interface IpcInvokeMap {
   'extract-todos': { args: [string, string?]; result: ExtractedTodo[] };
   'import-calendar-pdf': { args: []; result: any };
   'export-data': { args: []; result: boolean };
-  'import-data': { args: [('merge' | 'replace')?]; result: boolean };
+  'import-data': { args: [('merge' | 'replace')?]; result: ImportReport };
   'widget-scan': { args: []; result: string | null };
   'wechat-screenshot': { args: []; result: string | null };
   'get-widget-position': { args: []; result: { x: number; y: number } };
   'check-for-updates': { args: []; result: string };
   'register-system-reminder': { args: []; result: { ok: boolean; message: string } };
   'unregister-system-reminder': { args: []; result: boolean };
-  'uninstall-app': { args: []; result: boolean };
+  'uninstall-app': { args: [boolean?]; result: boolean };
   'set-widget-expanded': { args: [boolean]; result: void };
 }
 

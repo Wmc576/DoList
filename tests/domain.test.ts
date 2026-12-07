@@ -79,7 +79,7 @@ describe('周期规则', () => {
 
 describe('本地事项提取', () => {
   it('从通知文本提取两条待办', () => {
-    const items = extractTodosLocally('请于11月27日前提交本月方案。下周一前完成阶段测评成绩录入。');
+    const items = extractTodosLocally('请于11月27日前提交本月方案。下周一前完成阶段测评成绩录入。', undefined, NOW);
     expect(items.length).toBe(2);
     expect(items[0].title).toContain('提交本月方案');
     expect(items[0].dueDate).toBe('2026-11-27');
@@ -87,7 +87,7 @@ describe('本地事项提取', () => {
   });
 
   it('从一段话提炼多件事及关键信息', () => {
-    const items = extractTodosLocally('请各位联系人于11月27日前提交本月方案，下周一前完成阶段测评成绩录入，周五下午三点组织项目组会议，务必统计成员出勤情况。');
+    const items = extractTodosLocally('请各位联系人于11月27日前提交本月方案，下周一前完成阶段测评成绩录入，周五下午三点组织项目组会议，务必统计成员出勤情况。', undefined, NOW);
     expect(items.length).toBe(4);
     expect(items.map(i => i.title).join('|')).toContain('提交本月方案');
     expect(items.map(i => i.title).join('|')).toContain('完成阶段测评成绩录入');
@@ -100,7 +100,7 @@ describe('本地事项提取', () => {
   });
 
   it('同上继承上下文，延期修改上一条', () => {
-    const items = extractTodosLocally('周五前提交方案。同上，统计出勤。延期到下周一。');
+    const items = extractTodosLocally('周五前提交方案。同上，统计出勤。延期到下周一。', undefined, NOW);
     expect(items.length).toBe(2);
     expect(items[0].dueDate).toBe('2026-12-04');
     expect(items[1].title).toContain('同上');
@@ -153,7 +153,7 @@ describe('文本归一化与 AI 校验', () => {
 
   it('回归样本集全部通过', () => {
     for (const fixture of fixtures) {
-      const { items } = parseTodosPipeline(fixture.text);
+      const { items } = parseTodosPipeline(fixture.text, undefined, NOW);
       const titles = items.map(i => i.title).join('|');
       const dates = items.map(i => i.dueDate);
       for (const title of fixture.expectedTitles) expect(titles).toContain(title);

@@ -1,0 +1,6 @@
+dist
+node_modules
+vendor
+src/renderer/public/vendor
+release
+package-lock.json

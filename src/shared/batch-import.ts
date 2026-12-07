@@ -43,7 +43,7 @@ export function parseBatchText(input: string): BatchTodo[] {
     const titleCell = cells.find(c => c.length > 2 && !resolveDate(c)) || cells[0];
     const catCell = cells.find(c => CATEGORIES.includes(c as Category));
     const priCell = cells.find(c => ['高', '普通', '低', 'high', 'normal', 'low'].includes(c.toLowerCase()));
-    const title = titleCell.replace(/(20\d{2}[年\/\-]\d{1,2}[月\/\-]\d{1,2}日?)/g, '').trim() || titleCell;
+    const title = titleCell.replace(/(20\d{2}[年/-]\d{1,2}[月/-]\d{1,2}日?)/g, '').trim() || titleCell;
     if (!title) continue;
     const priority: Priority = /高|high/i.test(priCell || '') ? 'high' : /低|low/i.test(priCell || '') ? 'low' : 'normal';
     out.push({ title, dueDate, category: catCell as Category || '其他', priority });
