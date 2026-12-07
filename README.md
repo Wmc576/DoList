@@ -9,7 +9,7 @@
 
 - **v1.9.0**（2026-12-07）
 - Windows 安装包：[前往 Releases 下载](https://github.com/Wmc576/DoList/releases/latest)
-- 直接下载：[Dolist-Setup-1.9.0.exe](https://github.com/Wmc576/DoList/releases/download/v1.9.0/Dolist-Setup-1.9.0.exe)（约 72.6 MB）
+- 直接下载：[Dolist-Setup-1.9.0.exe](https://github.com/Wmc576/DoList/releases/download/1.9.0/Dolist-Setup-1.9.0.exe)（约 72.6 MB）
 
 安装包为 NSIS 安装程序，安装后会在桌面创建“待办提醒”快捷方式。
 
