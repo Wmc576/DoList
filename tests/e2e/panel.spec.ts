@@ -34,7 +34,7 @@ test('panel renders navigation and today focus', async ({ page }) => {
   await expect(page.locator('.todo-title').first()).toContainText('E2E 待办');
   await expect(page.locator('.nav-item').filter({ hasText: '课表' })).toBeVisible();
   await expect(page.locator('.nav-item').filter({ hasText: '排班表' })).toBeVisible();
-  await page.locator('.nav-item').filter({ hasText: '效率视图' }).click();
+  await page.locator('.nav-item').filter({ hasText: '校历' }).click();
   await expect(page.getByRole('button', { name: '月视图' })).toBeVisible();
   await page.getByRole('button', { name: '月视图' }).click();
   await expect(page.locator('.cal-day').nth(7)).toBeVisible();

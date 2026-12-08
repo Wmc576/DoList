@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { api } from '../api';
 import type { ShiftData, ShiftEntry } from '../../shared/types';
-import { ChevronLeft, ChevronRight, DownloadIcon, PlusIcon, UploadIcon } from './Icons';
+import { ChevronLeft, ChevronRight, DownloadIcon, UploadIcon } from './Icons';
 import ConfirmDialog from './ConfirmDialog';
 
 interface Props { schedule: ShiftData | null; onReload(): void; }
@@ -13,6 +13,8 @@ const SHIFT_COLORS: Record<string, string> = {
 };
 const shiftClass = (code = '') => Object.entries(SHIFT_COLORS).find(([key]) => code.includes(key))?.[1] || 'other';
 const iso = (y: number, m: number, d: number) => `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+const uid = () => (globalThis.crypto?.randomUUID?.() ?? `shift-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
+
 
 export default function ShiftView({ schedule, onReload }: Props) {
   const today = new Date();
@@ -63,7 +65,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
 
   const openDraft = (date: string, employee: string) => {
     const existing = monthEntries.find(e => e.date === date && e.employee === employee);
-    setDraft(existing ? { ...existing } : { id: `shift-${Date.now()}-${Math.random()}`, date, employee, shift: '' });
+    setDraft(existing ? { ...existing } : { id: uid(), date, employee, shift: '' });
   };
 
   const submitDraft = async () => {
@@ -138,13 +140,13 @@ export default function ShiftView({ schedule, onReload }: Props) {
 
         <div className="shift-members">
           <input value={memberName} placeholder="新增成员姓名" onChange={e => setMemberName(e.target.value)} onKeyDown={e => e.key === 'Enter' && addMember()} />
-          <button className="btn btn-ghost" onClick={addMember}><PlusIcon size={13} />添加成员</button>
+          <button className="btn btn-ghost" onClick={addMember}>添加成员</button>
           {members.map(m => <span key={m} className="shift-member-chip soft-hover" onClick={() => setConfirmMember(m)} title="点击移除成员">{m}</span>)}
         </div>
 
         <div className="shift-scroll">
           <table className="shift-table">
-            <thead><tr><th>成员</th>{days.map(d => <th key={d} className={d === today.getDate() && cursor.month === today.getMonth() ? 'today' : ''}>{d}</th>)}</tr></thead>
+            <thead><tr><th>成员</th>{days.map(d => <th key={d} className={d === today.getDate() && cursor.month === today.getMonth() && cursor.year === today.getFullYear() ? 'today' : ''}>{d}</th>)}</tr></thead>
             <tbody>
               {members.length === 0 && <tr><td colSpan={days.length + 1} className="muted">暂无成员，先添加成员或导入排班表</td></tr>}
               {members.map(employee => (
@@ -154,7 +156,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
                     const entry = at(employee, d);
                     return <td key={d}><button className={`shift-cell ${entry ? shiftClass(entry.shift) : 'empty soft-hover'}`}
                       title={entry ? `${entry.date} ${entry.shift}${entry.time ? ` ${entry.time}` : ''}` : `添加 ${employee} ${d} 日班次`}
-                      onClick={() => openDraft(iso(cursor.year, cursor.month, d), employee)}>{entry ? entry.shift : '+'}</button></td>;
+                      onClick={() => openDraft(iso(cursor.year, cursor.month, d), employee)}>{entry ? entry.shift : '·'}</button></td>;
                   })}
                 </tr>
               ))}

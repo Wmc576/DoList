@@ -2,7 +2,7 @@ import type { Locale } from './types';
 
 const dict: Record<Locale, Record<string, string>> = {
   'zh-CN': {
-    appTitle: '待办提醒', todos: '我的待办', smart: '智能录入', calendar: '效率视图', settings: '设置', notifications: '提醒历史',
+    appTitle: '待办提醒', todos: '我的待办', smart: '智能录入', calendar: '校历', settings: '设置', notifications: '提醒历史',
     add: '新建事项', addShort: '添加', title: '事项标题', dueDate: '截止日期', category: '分类', priority: '优先级',
     repeat: '重复', none: '不重复', daily: '每天', weekly: '每周', monthly: '每月', note: '备注', subtasks: '子任务',
     today: '今日聚焦', todayFocus: '今天要做（含逾期）', all: '全部', week: '本周', overdue: '逾期', done: '已完成',
@@ -27,11 +27,12 @@ const dict: Record<Locale, Record<string, string>> = {
     widgetMode: '悬浮形态', widgetModeDesc: '悬浮球默认收拢、悬停展开；卡片形态常驻展开', petMode: '悬浮球（悬停展开）', cardMode: '常驻卡片（一直展开）',
     petStyle: '桌宠形象', petStyleDesc: '3D 小猫来自开源项目 7paws；玻璃球为内置简约样式', catPet: '7paws 3D 小猫', glassPet: '简约玻璃球',
     petSize: '桌宠大小', petSizeDesc: '64–360px 拖动调节，展开卡片尺寸不受影响', catCoat: '猫咪花色', catSleep: '睡眠等待（分钟）', catIdle: '闲置自由动作', catShowKeyboard: '显示键盘', catShowMouse: '显示鼠标', catFollowKeys: '跟随键盘输入', catLeftHanded: '左手习惯',
-    weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '周期计划', workday: '工作日',
+    weekRhythm: '本周节奏', completionRate: '完成率', dayTodos: '当日待办', noDayTodos: '当天没有待办', weekPlan: '校历', workday: '工作日',
+    calendarImport: '导入校历', calendarImporting: '正在解析校历文件…', calendarImportDone: '校历已更新', calendarImportFailed: '校历导入失败', importCanceled: '已取消导入', weekend: '周末',
     schedule: '计划表', scheduleImport: '一键导入', scheduleImporting: '正在识别文件…', scheduleImportFailed: '导入失败，请检查文件格式', scheduleImportHint: '支持 Excel / CSV / PDF / 图片 / TXT', courseSchedule: '课表', shiftSchedule: '排班表', period: '节次', clear: '清空',
   },
   'en-US': {
-    appTitle: 'Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'Efficiency', settings: 'Settings', notifications: 'Reminders',
+    appTitle: 'Todo Reminder', todos: 'Todos', smart: 'Smart Scan', calendar: 'School calendar', settings: 'Settings', notifications: 'Reminders',
     add: 'New Todo', addShort: 'Add', title: 'Title', dueDate: 'Due date', category: 'Category', priority: 'Priority',
     repeat: 'Repeat', none: 'Never', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly', note: 'Note', subtasks: 'Subtasks',
     today: 'Today', todayFocus: 'Today (incl. overdue)', all: 'All', week: 'This Week', overdue: 'Overdue', done: 'Done',
@@ -56,7 +57,8 @@ const dict: Record<Locale, Record<string, string>> = {
     widgetMode: 'Widget form', widgetModeDesc: 'Pet collapses by default and expands on hover; Card stays expanded', petMode: 'Pet (hover to expand)', cardMode: 'Card (always expanded)',
     petStyle: 'Pet appearance', petStyleDesc: '3D cat powered by open-source 7paws; glass orb is built-in', catPet: '7paws 3D cat', glassPet: 'Minimal glass orb',
     petSize: 'Pet size', petSizeDesc: '64–360px; the expanded card size is unchanged', catCoat: 'Cat coat', catSleep: 'Sleep after (minutes)', catIdle: 'Idle actions', catShowKeyboard: 'Show keyboard', catShowMouse: 'Show mouse', catFollowKeys: 'Follow key input', catLeftHanded: 'Left-handed',
-    weekRhythm: 'Weekly rhythm', completionRate: 'Completion', dayTodos: 'Todos on this day', noDayTodos: 'No todos for this day', weekPlan: 'Cycle plan', workday: 'Weekdays',
+    weekRhythm: 'Weekly rhythm', completionRate: 'Completion', dayTodos: 'Todos on this day', noDayTodos: 'No todos for this day', weekPlan: 'Calendar', workday: 'Weekdays',
+    calendarImport: 'Import calendar', calendarImporting: 'Reading calendar file…', calendarImportDone: 'Calendar updated', calendarImportFailed: 'Calendar import failed', importCanceled: 'Import canceled', weekend: 'Weekend',
     schedule: 'Timetable / Shifts', scheduleImport: 'One-click import', scheduleImporting: 'Reading timetable…', scheduleImportFailed: 'Import failed, please check the file', scheduleImportHint: 'Excel / CSV / PDF / image / TXT', courseSchedule: 'Timetable', shiftSchedule: 'Shift schedule', period: 'Period', clear: 'Clear',
   },
 };

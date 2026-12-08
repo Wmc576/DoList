@@ -44,7 +44,7 @@ async function boot(page: Page) {
 
 test('所有可见文字不小于 10px，主按钮热区不小于 24px', async ({ page }) => {
   await boot(page);
-  const views = ['待办事项', '效率视图', '课表', '排班表', '提醒历史', '设置'];
+  const views = ['待办事项', '校历', '课表', '排班表', '提醒历史', '设置'];
   const tooSmall: string[] = [];
   const badTargets: string[] = [];
 

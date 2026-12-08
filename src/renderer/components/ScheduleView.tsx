@@ -110,7 +110,7 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
       <div className="content-header">
         <h2>{data.name || t('courseSchedule')}</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => openDraft(today, 1)}><PlusIcon size={14} />{t('add')}</button>
+          <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => openDraft(today || 1, 1)}><PlusIcon size={14} />{t('add')}</button>
           <button className="btn btn-ghost" onClick={clearAll} disabled={!data.entries.length}>{t('clear')}</button>
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={importFile}><UploadIcon size={14} />{t('scheduleImport')}</button>
         </div>
@@ -155,7 +155,7 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
       {draft && (
         <div className="modal-mask" onClick={() => setDraft(null)}>
           <div className="modal-card" onClick={e => e.stopPropagation()}>
-            <h3>{draft.entry ? t('edit') : t('add')} · {WEEKDAYS[draft.day - 1]} {draft.period}</h3>
+            <h3>{draft.entry ? t('edit') : t('add')} · {WEEKDAYS[(draft.day || 1) - 1]} 第 {draft.period} 节</h3>
             <div className="form-group"><label>{t('title')}</label><input value={draft.title} onChange={e => setDraft({ ...draft, title: e.target.value })} autoFocus /></div>
             <div className="form-row">
               <div className="form-group"><label>时间</label><input value={draft.time} onChange={e => setDraft({ ...draft, time: e.target.value })} placeholder="09:00-10:30" /></div>

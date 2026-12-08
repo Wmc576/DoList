@@ -84,12 +84,12 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
     }
   };
   const doImportCalendar = async () => {
-    setMsg('正在解析周期计划，请稍候...');
+    setMsg('正在解析校历文件，请稍候...');
     try {
       const cal = await api().importCalendarPdf();
-      if (cal) { await api().setCalendar(cal); setMsg(`周期计划已更新：${cal.name}（${cal.weeks.length} 周）`); onReload(); }
+      if (cal) { await api().setCalendar(cal); setMsg(`校历已更新：${cal.name}（${cal.weeks.length} 周）`); onReload(); }
       else setMsg('已取消导入');
-    } catch (e: any) { setMsg(e.message || '周期计划导入失败'); }
+    } catch (e: any) { setMsg(e.message || '校历导入失败'); }
   };
 
   const section = (g: Group, icon: React.ReactNode, title: string, content: React.ReactNode) => (
@@ -210,7 +210,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
       </>)}
 
       {section('data', <SettingsIcon size={16} />, t('weekPlan') + '与数据', <>
-        <div className="setting-row"><div><div className="setting-label"><CalendarIcon size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> 导入周期计划</div><div className="setting-desc">导入 PDF；优先 AI 解析，失败自动本地解析，不影响待办</div></div><button className="btn btn-ghost" onClick={doImportCalendar}>选择 PDF 导入</button></div>
+        <div className="setting-row"><div><div className="setting-label"><CalendarIcon size={12} style={{ display: 'inline', verticalAlign: '-2px' }} /> 导入校历</div><div className="setting-desc">导入 PDF；优先 AI 解析，失败自动本地解析，不影响待办</div></div><button className="btn btn-ghost" onClick={doImportCalendar}>选择 PDF 导入</button></div>
         <div className="setting-row"><div><div className="setting-label">开机自启动</div><div className="setting-desc">开机后自动运行本软件</div></div><div className={`toggle ${s.autoLaunch ? 'on' : ''}`} role="switch" aria-checked={s.autoLaunch} onClick={() => update({ autoLaunch: !s.autoLaunch })} /></div>
         <div className="setting-row"><div><div className="setting-label">数据备份</div><div className="setting-desc">导入时可选择"合并"或"覆盖"，避免误覆盖</div></div><div style={{ display: 'flex', gap: 8 }}>
           <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={doExport}><DownloadIcon size={13} />导出备份</button>

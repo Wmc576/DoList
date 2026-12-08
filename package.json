@@ -1,6 +1,6 @@
 {
   "name": "school-todo-reminder",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "description": "学校工作桌面待办提醒软件",
   "author": "Wmc576",
   "main": "dist/main/index.js",
