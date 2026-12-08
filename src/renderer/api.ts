@@ -34,6 +34,8 @@ export interface ElectronAPI {
   exportIcs(): Promise<boolean>;
   exportLogs(): Promise<boolean>;
   checkForUpdates(): Promise<string>;
+  /** 设置页「测试连接」：验证地址/密钥/模型是否可用 */
+  testAI(): Promise<{ ok: boolean; message: string; latencyMs?: number }>;
   registerSystemReminder(): Promise<{ ok: boolean; message: string }>;
   unregisterSystemReminder(): Promise<boolean>;
   uninstallApp(keepData?: boolean): Promise<boolean>;

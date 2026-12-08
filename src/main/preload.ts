@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   widgetScan: () => invoke('widget-scan'),
   invokeWechatScreenshot: () => invoke('wechat-screenshot'),
   getWidgetPosition: () => invoke('get-widget-position'),
+  testAI: () => invoke('test-ai'),
   setWidgetOpacity: (opacity: number) => ipcRenderer.send('widget-opacity', opacity),
   setWidgetPosition: (x: number, y: number) => ipcRenderer.send('set-widget-position', x, y),
   saveWidgetPosition: () => ipcRenderer.send('save-widget-position'),

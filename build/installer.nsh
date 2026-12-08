@@ -1,6 +1,6 @@
 ; 安装器自定义逻辑
-; 旧版本曾用名「校园待办提醒」，现名「待办提醒」；
-; 升级时两个名字都必须匹配，否则会新旧双装、快捷方式指向旧版。
+; 现名「校园待办提醒」，历史用名「待办提醒」「school-todo-reminder」；
+; 升级时所有用名都必须匹配，否则会新旧双装、快捷方式指向旧版。
 
 !macro customInit
   ; ---- HKCU（当前用户安装）----
@@ -44,7 +44,7 @@
   ; 清理旧名称留下的快捷方式，统一指向新版可执行文件
   Delete "$DESKTOP\校园待办提醒.lnk"
   Delete "$DESKTOP\待办提醒.lnk"
-  CreateShortcut "$DESKTOP\待办提醒.lnk" "$INSTDIR\待办提醒.exe" "" "$INSTDIR\resources\assets\icon.ico" 0
+  CreateShortcut "$DESKTOP\校园待办提醒.lnk" "$INSTDIR\校园待办提醒.exe" "" "$INSTDIR\resources\assets\icon.ico" 0
 !macroend
 
 !macro customUnInstall

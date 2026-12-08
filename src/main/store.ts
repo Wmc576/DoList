@@ -247,7 +247,7 @@ export function exportAll() {
     notifications: getNotifications(),
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    app: '待办提醒',
+    app: '校园待办提醒',
   };
 }
 

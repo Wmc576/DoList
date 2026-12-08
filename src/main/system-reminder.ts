@@ -6,9 +6,11 @@ import { getSettings, getTodos, getCalendar, saveTodos } from './store';
 import { currentWeekInfo } from './calendar-service';
 import { daysLeft } from '../shared/types';
 
-const TASK_DAILY = '待办提醒-每日汇总';
-const TASK_WEEKLY = '待办提醒-每周汇总';
-const TASK_CRITICAL = '待办提醒-临界提醒';
+const TASK_DAILY = '校园待办提醒-每日汇总';
+const TASK_WEEKLY = '校园待办提醒-每周汇总';
+const TASK_CRITICAL = '校园待办提醒-临界提醒';
+/** 改名前的计划任务名：注册前先删干净，避免新旧两套任务重复弹提醒 */
+const LEGACY_TASKS = ['待办提醒-每日汇总', '待办提醒-每周汇总', '待办提醒-临界提醒'];
 
 function pendingFile(): string {
   return path.join(app.getPath('userData'), 'background-notified.json');
@@ -46,6 +48,7 @@ function taskCommand(name: string, schedule: string, time: string, extra: string
 export async function registerSystemReminders(): Promise<{ ok: boolean; message: string }> {
   const s = getSettings();
   if (!s.systemReminderEnabled) return { ok: true, message: '系统提醒未启用' };
+  for (const legacy of LEGACY_TASKS) await run(['/Delete', '/TN', legacy, '/F']);
   const msgs: string[] = [];
   msgs.push(await run(taskCommand(TASK_DAILY, 'DAILY', s.dailyReminderTime || '08:00', 'daily')));
   msgs.push(await run(taskCommand(TASK_WEEKLY, 'WEEKLY', s.dailyReminderTime || '08:00', 'weekly')));
@@ -58,6 +61,7 @@ export async function unregisterSystemReminders(): Promise<void> {
   await run(['/Delete', '/TN', TASK_DAILY, '/F']);
   await run(['/Delete', '/TN', TASK_WEEKLY, '/F']);
   await run(['/Delete', '/TN', TASK_CRITICAL, '/F']);
+  for (const legacy of LEGACY_TASKS) await run(['/Delete', '/TN', legacy, '/F']);
 }
 
 /** 由 --system-reminder 参数触发：无窗口模式下发送一次通知并退出 */
@@ -65,7 +69,7 @@ export function runBackgroundReminder(kind: string) {
   const now = new Date();
   const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   const todos = getTodos().filter(t => !t.done);
-  let title = '待办提醒';
+  let title = '校园待办提醒';
   let body = '';
   if (kind === 'daily') {
     const list = todos.filter(t => t.dueDate === dateKey || (t.dueDate && daysLeft(t.dueDate, now) <= 1));

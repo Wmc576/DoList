@@ -1,7 +1,7 @@
 {
   "name": "school-todo-reminder",
-  "version": "1.9.1",
-  "description": "学校工作桌面待办提醒软件",
+  "version": "2.0.0",
+  "description": "校园待办提醒——面向教师与学生的桌面待办、校历与课表提醒工具",
   "author": "Wmc576",
   "main": "dist/main/index.js",
   "scripts": {
@@ -61,7 +61,7 @@
         "releaseType": "release"
       }
     ],
-    "productName": "待办提醒",
+    "productName": "校园待办提醒",
     "files": [
       "dist/main/**/*",
       "dist/renderer/**/*",
@@ -121,7 +121,7 @@
     "win": {
       "target": "nsis",
       "icon": "assets/icon.ico",
-      "executableName": "待办提醒"
+      "executableName": "校园待办提醒"
     },
     "nsis": {
       "oneClick": false,

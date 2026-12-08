@@ -224,7 +224,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
           {recurrence === 'weekday' && <div className="form-group"><label htmlFor="todo-weekday">提醒日</label><select id="todo-weekday" value={recurrenceWeekday} onChange={e => setRecurrenceWeekday(Number(e.target.value))}>{['周日','周一','周二','周三','周四','周五','周六'].map((d, i) => <option key={d} value={i}>{d}</option>)}</select></div>}
           {recurrence !== 'none' && <div className="form-group"><label htmlFor="todo-recur-end">结束日期（可选）</label><input id="todo-recur-end" type="date" min={dueDate || undefined} value={recurrenceEnd} onChange={e => setRecurrenceEnd(e.target.value)} aria-describedby="recur-end-hint" /></div>}
           <div className="form-group" style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
-            <button className="btn btn-primary" onClick={submit}>{editing ? '保存修改' : '添加'}</button>
+            <button data-guide="add" className="btn btn-primary" onClick={submit}>{editing ? '保存修改' : '添加'}</button>
             {editing && <button className="btn btn-ghost" onClick={resetForm}>取消</button>}
           </div>
         </div>

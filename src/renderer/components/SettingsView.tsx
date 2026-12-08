@@ -22,6 +22,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
   const saveTimer = useRef<number | null>(null);
   const [saving, setSaving] = useState(false);
   const [importMode, setImportMode] = useState<'ask' | 'merge' | 'replace' | null>(null);
+  const [aiTest, setAiTest] = useState<{ state: 'idle' | 'testing' | 'ok' | 'fail'; message: string }>({ state: 'idle', message: '' });
 
   const update = (patch: Partial<Settings>) => {
     const next = { ...settingsRef.current, ...patch };
@@ -42,6 +43,19 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
     }, 220);
   };
   const toggleGroup = (g: Group) => setOpen(o => ({ ...o, [g]: !o[g] }));
+  // 设置可能是旧版本落下的残缺对象，取值一律兜底，避免渲染期抛错
+  const aiUrl = (s.aiBaseUrl || '').trim();
+  const aiUrlInvalid = !!aiUrl && !/^https?:\/\//i.test(aiUrl);
+  const aiReady = aiUrlInvalid === false && !!aiUrl && !!s.aiApiKey && !!s.aiApiKey.trim() && !!s.aiModel && !!s.aiModel.trim();
+  const runAiTest = async () => {
+    setAiTest({ state: 'testing', message: '正在测试…' });
+    try {
+      const r = await api().testAI();
+      setAiTest({ state: r.ok ? 'ok' : 'fail', message: r.message });
+    } catch (e) {
+      setAiTest({ state: 'fail', message: e instanceof Error ? e.message : '测试失败' });
+    }
+  };
 
   useEffect(() => {
     settingsRef.current = settings;
@@ -113,10 +127,11 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
       {msg && <div role="status" aria-live="polite" className="notice success">{msg}</div>}
 
       {section('ai', <RobotIcon size={16} /> , t('ai'), <>
-        <div className="setting-row"><div><div className="setting-label">API 地址</div><div className="setting-desc">兼容 OpenAI 格式的服务；不填也能用本地识别</div></div><input type="text" value={s.aiBaseUrl} onChange={e => update({ aiBaseUrl: e.target.value })} /></div>
-        <div className="setting-row"><div><div className="setting-label">API 密钥</div><div className="setting-hint">仅保存在本机并加密；留空则完全本地处理</div></div><input type="password" value={s.aiApiKey} onChange={e => update({ aiApiKey: e.target.value })} placeholder="sk-..." /></div>
-        <div className="setting-row"><div><div className="setting-label">模型名称</div><div className="setting-hint">截图识别需使用支持图片输入的模型</div></div><input type="text" value={s.aiModel} onChange={e => update({ aiModel: e.target.value })} /></div>
-        <div role="status" aria-live="polite" className="notice error" style={{ marginBottom: 0 }}>开启 AI 后，截图与文字会发送到你配置的第三方服务。密钥使用系统加密存储，且默认不启用 AI。</div>
+        <div className="setting-row"><div><div className="setting-label">API 地址</div><div className="setting-hint" style={aiUrlInvalid ? { color: '#c0392b' } : undefined}>{aiUrlInvalid ? '地址需以 http:// 或 https:// 开头' : '兼容 OpenAI 格式的服务地址，一般以 /v1 结尾；留空则全部本地识别'}</div></div><input type="text" value={s.aiBaseUrl || ''} onChange={e => { update({ aiBaseUrl: e.target.value }); setAiTest({ state: 'idle', message: '' }); }} placeholder="https://api.openai.com/v1" aria-invalid={aiUrlInvalid} /></div>
+        <div className="setting-row"><div><div className="setting-label">API 密钥</div><div className="setting-hint">仅保存在本机并用系统加密；留空则完全本地处理</div></div><input type="password" value={s.aiApiKey || ''} onChange={e => { update({ aiApiKey: e.target.value }); setAiTest({ state: 'idle', message: '' }); }} placeholder="sk-..." autoComplete="off" /></div>
+        <div className="setting-row"><div><div className="setting-label">模型名称</div><div className="setting-hint">截图识别需使用支持图片输入的模型（如 gpt-4o-mini、glm-4v）</div></div><input type="text" list="ai-model-presets" value={s.aiModel || ''} onChange={e => { update({ aiModel: e.target.value }); setAiTest({ state: 'idle', message: '' }); }} placeholder="gpt-4o-mini" /><datalist id="ai-model-presets"><option value="gpt-4o-mini" /><option value="gpt-4o" /><option value="glm-4v" /><option value="qwen-vl-plus" /><option value="deepseek-chat" /></datalist></div>
+        <div className="setting-row"><div><div className="setting-label">连接测试</div><div className="setting-desc">{aiReady ? '发一条最小请求，验证地址、密钥与模型是否真的能用' : '填好地址、密钥与模型后即可测试'}</div>{aiTest.state !== 'idle' && <div className="setting-hint" role="status" aria-live="polite" style={{ color: aiTest.state === 'ok' ? '#1e7a44' : aiTest.state === 'fail' ? '#c0392b' : undefined }}>{aiTest.message}</div>}</div><button className="btn btn-ghost" disabled={!aiReady || aiTest.state === 'testing'} onClick={runAiTest}>{aiTest.state === 'testing' ? '测试中…' : '测试连接'}</button></div>
+        <div role="status" aria-live="polite" className="notice error" style={{ marginBottom: 0 }}>开启 AI 后，截图与文字会发送到你配置的第三方服务。密钥使用系统加密存储，且默认不启用 AI；关闭下方开关后不会再发送任何内容。</div>
         <div className="setting-row"><div><div className="setting-label">我同意发送内容到 AI 服务</div><div className="setting-desc">未勾选时始终使用本地 OCR 与本地提取，不联网</div></div><div className={`toggle ${s.aiConsent ? 'on' : ''}`} role="switch" aria-checked={s.aiConsent} onClick={() => update({ aiConsent: !s.aiConsent })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('extractRules')}</div><div className="setting-hint">JSON：分类关键词与优先级词；错误内容会自动忽略</div></div></div>
         <textarea value={s.extractRulesJson} onChange={e => update({ extractRulesJson: e.target.value })} style={{ width: '100%', minHeight: 90, fontSize: 12, fontFamily: 'monospace' }} />
@@ -178,9 +193,9 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
       </>)}
 
       {section('capture', <ScanIcon size={16} />, t('capture'), <>
-        <div className="setting-row"><div><div className="setting-label">截图快捷键</div><div className="setting-desc">任意界面唤起框选截图</div></div><select value={s.screenshotHotkey} onChange={e => update({ screenshotHotkey: e.target.value })}>{SCREENSHOT_HOTKEYS.map(h => <option key={h.value} value={h.value}>{h.label}</option>)}</select></div>
-        <div className="setting-row"><div><div className="setting-label">实时画面截图</div><div className="setting-desc">开启后在框选完成时抓取实时屏幕（可捕捉悬浮提示）；默认使用预抓取画面避免灰屏</div></div><div className={`toggle ${s.realtimeCapture ? 'on' : ''}`} role="switch" aria-checked={s.realtimeCapture} onClick={() => update({ realtimeCapture: !s.realtimeCapture })} /></div>
-        <div className="setting-row"><div><div className="setting-label">{t('ocrFallback')}</div><div className="setting-desc">优先使用 Windows 内置中文 OCR；失败时自动切换到 Tesseract（首次使用需联网下载语言包）</div></div></div>
+        <div className="setting-row"><div><div className="setting-label">截图快捷键</div><div className="setting-desc">任意界面唤起框选截图；与其它软件冲突时换一个组合即可</div></div><select value={s.screenshotHotkey} onChange={e => update({ screenshotHotkey: e.target.value })}>{SCREENSHOT_HOTKEYS.map(h => <option key={h.value} value={h.value}>{h.label}</option>)}</select></div>
+        <div className="setting-row"><div><div className="setting-label">实时画面截图</div><div className="setting-desc">开启后在框选完成时重新抓取屏幕，能捕捉到悬浮提示；默认用预抓取画面，避免截图工具自身挡住内容</div></div><div className={`toggle ${s.realtimeCapture ? 'on' : ''}`} role="switch" aria-checked={s.realtimeCapture} onClick={() => update({ realtimeCapture: !s.realtimeCapture })} /></div>
+        <div className="setting-row"><div><div className="setting-label">识别方式</div><div className="setting-desc">{(s.aiApiKey || '').trim() && s.aiConsent ? 'AI 视觉模型优先，失败自动回退到本地 OCR' : '本地 OCR：Windows 内置优先，失败切换 Tesseract（首次需联网下载语言包）'}；识别结果在「智能录入」里核对后再保存</div></div><button className="btn btn-ghost" onClick={async () => { setMsg('已唤起截图，框选后到「智能录入」核对'); await api().invokeWechatScreenshot(); }}>立即试一次</button></div>
       </>)}
 
       {section('reminder', <BellIcon size={16} />, t('reminder'), <>
@@ -223,7 +238,7 @@ export default function SettingsView({ settings, onChange, onReload }: Props) {
         <div className="setting-row"><div><div className="setting-label">检查更新</div><div className="setting-desc">留空则使用 GitHub Releases；代码签名需通过环境变量 CSC_LINK / CSC_PASSWORD 配置</div></div><button className="btn btn-ghost" onClick={async () => setMsg(await api().checkForUpdates())}>检查更新</button></div>
         <div className="setting-row"><div><div className="setting-label">{t('telemetry')}</div><div className="setting-desc">仅在同意后向下面端点发送事件；留空则只写本地日志</div></div><div className={`toggle ${s.telemetryEnabled ? 'on' : ''}`} role="switch" aria-checked={s.telemetryEnabled} onClick={() => update({ telemetryEnabled: !s.telemetryEnabled })} /></div>
         <div className="setting-row"><div><div className="setting-label">{t('telemetryEndpoint')}</div><div className="setting-desc">可选；接收 POST JSON 的 URL</div></div><input type="text" value={s.telemetryEndpoint} onChange={e => update({ telemetryEndpoint: e.target.value })} placeholder="https://..." /></div>
-        <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新查看 3 步使用提示</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('下次启动将显示引导'); }}>重看引导</button></div>
+        <div className="setting-row"><div><div className="setting-label">首次使用引导</div><div className="setting-desc">重新打开聚光灯引导（5 步）</div></div><button className="btn btn-ghost" onClick={async () => { const next = { ...s, onboarded: false }; update(next); await api().setSettings(next); setMsg('引导已重新打开'); }}>重看引导</button></div>
         <div className="setting-row"><div><div className="setting-label">开发者</div><div className="setting-desc">Leo&Skabq · 开源地址 Wmc576/DoList</div></div><button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 5 }} onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}><GithubIcon size={13} />GitHub 仓库</button></div>
       </>)}
       {importMode === 'ask' && (

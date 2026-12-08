@@ -1,3 +1,5 @@
+// 必须最先执行：接管旧版本的数据目录（见文件内说明）
+import './profile-migration';
 import { app, BrowserWindow, Tray, Menu, ipcMain, globalShortcut, nativeImage, shell, dialog, screen } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { spawn } from 'child_process';
@@ -11,7 +13,7 @@ import { buildIcs, mergeBackup, replaceBackup } from './backup-service';
 import { captureDisplay } from './capture-service';
 import { playReminderSound, systemNotify } from './reminder-service';
 import { currentWeekInfo } from './calendar-service';
-import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar, recognizeImageText } from './ai-service';
+import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar, recognizeImageText, testConnection as aiTestConnection } from './ai-service';
 import { extractPdfText } from './pdf-service';
 import { cleanOcrTemp, recognizeImage } from './ocr-service';
 import { parseCalendarLocally } from './local-calendar';
@@ -201,7 +203,7 @@ function createTray() {
   const iconPath = path.join(__dirname, '../../assets/tray.png');
   const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(icon);
-  tray.setToolTip('待办提醒');
+  tray.setToolTip('校园待办提醒');
   tray.on('click', () => createPanel());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开管理面板', click: () => createPanel() },
@@ -875,7 +877,7 @@ function setupIPC() {
   ipcMain.handle(IPC.clearNotifications, () => { saveNotifications([]); return true; });
   ipcMain.handle(IPC.markNotificationHandled, (_e, id) => markNotificationHandled(id));
   ipcMain.handle(IPC.exportLogs, async () => {
-    const r = await dialog.showSaveDialog({ defaultPath: '待办提醒-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog({ defaultPath: '校园待办提醒-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.copyFileSync(getLogPath(), r.filePath); return true;
   });
@@ -906,7 +908,7 @@ function setupIPC() {
     if (keepData) {
       try {
         const stamp = new Date().toISOString().slice(0, 10);
-        const backupPath = path.join(app.getPath('desktop'), `待办提醒-卸载备份-${stamp}.json`);
+        const backupPath = path.join(app.getPath('desktop'), `校园待办提醒-卸载备份-${stamp}.json`);
         fs.writeFileSync(backupPath, JSON.stringify(exportAll(), null, 2), 'utf-8');
         logEvent('INFO', 'uninstall backup written', { backupPath });
       } catch (e: unknown) {
@@ -946,10 +948,17 @@ function setupIPC() {
     }
 
     const dataDir = app.getPath('userData');
-    const localDir = path.join(process.env.LOCALAPPDATA || '', app.getName());
+    // 改名前后可能各留一份目录，彻底卸载时一并清掉
+    const wipeDirs = [
+      dataDir,
+      ...['校园待办提醒', '待办提醒'].map(n => path.join(process.env.LOCALAPPDATA || '', n)),
+      ...['待办提醒', 'school-todo-reminder'].map(n => path.join(app.getPath('appData'), n)),
+    ];
     setTimeout(() => {
-      try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch { /* ignore */ }
-      try { if (localDir && fs.existsSync(localDir)) fs.rmSync(localDir, { recursive: true, force: true }); } catch { /* ignore */ }
+      for (const dir of new Set(wipeDirs)) {
+        if (!dir) continue;
+        try { if (fs.existsSync(dir)) fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
+      }
       app.quit();
     }, 1800);
     return true;
@@ -1042,6 +1051,16 @@ function setupIPC() {
       return schedule;
     } catch (e: any) {
       throw new Error(`排班表导入失败：${e?.message || '未知错误'}`);
+    }
+  });
+
+  ipcMain.handle(IPC.testAI, async () => {
+    try {
+      const r = await aiTestConnection(getSettings());
+      logEvent(r.ok ? 'INFO' : 'WARN', 'ai test connection', { ok: r.ok, latencyMs: r.latencyMs });
+      return r;
+    } catch (e: any) {
+      return { ok: false, message: String(e?.message || e || '测试失败') };
     }
   });
 

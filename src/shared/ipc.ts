@@ -44,6 +44,7 @@ export const IPC = {
   widgetScan: 'widget-scan',
   wechatScreenshot: 'wechat-screenshot',
   getWidgetPosition: 'get-widget-position',
+  testAI: 'test-ai',
   checkForUpdates: 'check-for-updates',
   registerSystemReminder: 'register-system-reminder',
   unregisterSystemReminder: 'unregister-system-reminder',
@@ -118,6 +119,7 @@ export interface IpcInvokeMap {
   'unregister-system-reminder': { args: []; result: boolean };
   'uninstall-app': { args: [boolean?]; result: boolean };
   'set-widget-expanded': { args: [boolean]; result: void };
+  'test-ai': { args: []; result: { ok: boolean; message: string; latencyMs?: number } };
 }
 
 export type IpcInvokeChannel = keyof IpcInvokeMap;

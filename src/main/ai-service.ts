@@ -65,6 +65,37 @@ async function callAI(settings: Settings, messages: any[], timeoutMs = 15000, re
   throw lastError || new Error('AI 服务调用失败');
 }
 
+/**
+ * 设置页「测试连接」：发一次最小请求验证地址、密钥、模型是否真的可用。
+ * 只回报可读结论与耗时，不回传任何正文，避免把用户内容写进日志。
+ */
+export async function testConnection(settings: Settings): Promise<{ ok: boolean; message: string; latencyMs?: number }> {
+  const baseUrl = (settings.aiBaseUrl || '').trim();
+  const key = (settings.aiApiKey || '').trim();
+  const model = (settings.aiModel || '').trim();
+  if (!baseUrl) return { ok: false, message: '请先填写 API 地址' };
+  if (!/^https?:\/\//i.test(baseUrl)) return { ok: false, message: 'API 地址需以 http:// 或 https:// 开头' };
+  if (!key) return { ok: false, message: '请先填写 API 密钥' };
+  if (!model) return { ok: false, message: '请先填写模型名称' };
+  const startedAt = Date.now();
+  try {
+    const text = await callAI(settings, [{ role: 'user', content: '回复"ok"两个字符即可。' }], 12000, 0);
+    const latencyMs = Date.now() - startedAt;
+    return { ok: true, message: '连接正常 · ' + model + ' · ' + latencyMs + 'ms' + (text.trim() ? '' : '（返回为空，模型可用但响应异常）'), latencyMs };
+  } catch (e: any) {
+    const latencyMs = Date.now() - startedAt;
+    const raw = String(e?.message || e || '');
+    let hint = raw;
+    if (/401|unauthorized|invalid.*key/i.test(raw)) hint = '密钥无效或已过期（401）';
+    else if (/404/.test(raw)) hint = '接口地址或模型名称不存在（404），请确认地址末尾为 /v1';
+    else if (/403/.test(raw)) hint = '没有访问权限（403），可能未开通该模型';
+    else if (/429/.test(raw)) hint = '请求过于频繁或额度不足（429）';
+    else if (/AbortError|timeout/i.test(raw)) hint = '连接超时，请检查网络或代理';
+    else if (/ENOTFOUND|ECONNREFUSED|fetch failed/i.test(raw)) hint = '无法连接该地址，请检查网络或地址拼写';
+    return { ok: false, message: hint, latencyMs };
+  }
+}
+
 /** 配置 AI 后直接用视觉模型转写图片文字，提升截图识别准确率 */
 export async function recognizeImageText(settings: Settings, imageBase64: string): Promise<string> {
   if (!settings.aiApiKey || !settings.aiConsent) throw new Error('AI 未启用');

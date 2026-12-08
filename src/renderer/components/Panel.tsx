@@ -54,6 +54,11 @@ export default function Panel() {
     else document.body.className = 'panel';
   }, [settings]);
 
+  // 重看引导时先回到待办页，保证引导的「新建事项」一步有锚点可指
+  useEffect(() => {
+    if (settings && !settings.onboarded) setView('todos');
+  }, [settings]);
+
   useEffect(() => {
     reload();
     api().onSettingsChanged((s) => setSettings(s));
@@ -71,6 +76,8 @@ export default function Panel() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // 新手引导打开时不响应页面快捷键（尤其 Esc，否则会把面板一起关掉）
+      if (document.querySelector('.guide-layer')) return;
       if ((e.target as HTMLElement)?.matches('input, textarea, select')) return;
       if (e.key === 'n' || e.key === 'N') { setView('quick-add'); setTimeout(() => quickAddRef.current?.focus(), 100); }
       if (e.key === 's' || e.key === 'S') setView('smart-input');
@@ -114,16 +121,16 @@ export default function Panel() {
             style={{ transform: `translateY(${hoverPill.top}px)`, height: hoverPill.height }} />
           <div className="nav-group">
             <div className="nav-label">工作区</div>
-            <button className={`nav-item ${view === 'todos' || view === 'quick-add' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('todos')}><CheckListIcon size={14} />{t('todos')}</button>
-            <button className={`nav-item ${view === 'smart-input' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('smart-input')}><ScanIcon size={14} />{t('smart')}</button>
-            <button className={`nav-item ${view === 'calendar' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('calendar')}><CalendarIcon size={14} />{t('calendar')}</button>
+            <button data-guide="nav-todos" className={`nav-item ${view === 'todos' || view === 'quick-add' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('todos')}><CheckListIcon size={14} />{t('todos')}</button>
+            <button data-guide="nav-smart" className={`nav-item ${view === 'smart-input' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('smart-input')}><ScanIcon size={14} />{t('smart')}</button>
+            <button data-guide="nav-calendar" className={`nav-item ${view === 'calendar' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('calendar')}><CalendarIcon size={14} />{t('calendar')}</button>
             <button className={`nav-item ${view === 'course' || view === 'schedule' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('course')}><CalendarIcon size={14} />课表</button>
             <button className={`nav-item ${view === 'shift' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('shift')}><LayersIcon size={14} />排班表</button>
           </div>
           <div className="nav-group">
             <div className="nav-label">系统</div>
             <button className={`nav-item ${view === 'notifications' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('notifications')}><BellIcon size={14} />{t('notifications')}</button>
-            <button className={`nav-item ${view === 'settings' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('settings')}><SettingsIcon size={14} />{t('settings')}</button>
+            <button data-guide="nav-settings" className={`nav-item ${view === 'settings' ? 'active' : ''}`} onMouseEnter={e => moveHoverPill(e)} onClick={() => nav('settings')}><SettingsIcon size={14} />{t('settings')}</button>
             <button className="nav-item danger" onMouseEnter={e => moveHoverPill(e, true)} onClick={() => setConfirmUninstall(true)}><TrashIcon size={14} />卸载软件</button>
           </div>
         </div>
@@ -140,7 +147,7 @@ export default function Panel() {
       </div>
       {confirmUninstall && (
         <ConfirmDialog
-          title="卸载待办提醒？"
+          title="卸载校园待办提醒？"
           message="「卸载软件」会连同待办、课表、排班与设置一并删除，且不可恢复，请想清楚再点。若只是暂时不用，请选「保留数据」——它会先在桌面导出一份备份，再保留本地数据，重装后自动接续。"
           danger
           confirmText="卸载并删除全部数据"
