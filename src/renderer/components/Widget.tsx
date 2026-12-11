@@ -10,6 +10,7 @@ import {
   SettingsIcon, TrashIcon, UndoIcon,
 } from './Icons';
 import { useI18n } from '../hooks/useI18n';
+import { useExitingItems } from '../hooks/useExitingItems';
 
 interface WeekInfo {
   week: { week: number; startDate: string; endDate: string; note: string };
@@ -59,6 +60,7 @@ export default function Widget() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const { isExiting, exitThen } = useExitingItems();
   const [showThemes, setShowThemes] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanNotice, setScanNotice] = useState('');
@@ -330,15 +332,17 @@ export default function Widget() {
   const todayWeekday = (now.getDay() + 6) % 7 + 1;
   const todayCourses = (schedule?.entries || []).filter(e => e.day === todayWeekday);
   const todayShifts = (shiftSchedule?.entries || []).filter(e => e.date === todayStr);
+  // 今日安排：课程要带「第N节」，否则同一天的课分不清先后
+  const periodMeta = (e: { period: number; time?: string }) => (e.time ? `第${e.period}节 ${e.time}` : `第${e.period}节`);
   const todayPlan = [
-    ...todayCourses.map(e => ({ id: e.id, text: e.title, time: e.time || '' })),
-    ...todayShifts.map(e => ({ id: e.id, text: `${e.employee} · ${e.shift}`, time: e.time || '' })),
-  ];
+    ...todayCourses.map(e => ({ id: e.id, text: e.title, meta: periodMeta(e), order: e.period })),
+    ...todayShifts.map(e => ({ id: e.id, text: `${e.employee} · ${e.shift}`, meta: e.time || '班次', order: 0 })),
+  ].sort((a, b) => (a.order || 99) - (b.order || 99));
 
   const widgetStyle = {
     '--bg-alpha': settings?.opacity ?? 0.86,
     '--pet-opacity': settings?.opacity ?? 0.86,
-    '--overlay': settings?.backgroundStyle === 'night' ? 'rgba(18,24,36,.72)' : 'rgba(255,255,255,.80)',
+    '--overlay': settings?.backgroundStyle === 'night' ? 'rgba(25,26,25,.80)' : 'rgba(255,255,255,.90)',
     ...(settings?.backgroundStyle === 'custom' && settings.backgroundImage
       ? { backgroundImage: `linear-gradient(var(--overlay), var(--overlay)), url(${settings.backgroundImage})`, backgroundSize: 'cover', backgroundPosition: 'center' }
       : {}),
@@ -351,7 +355,10 @@ export default function Widget() {
   };
 
   const togglePin = async (t: Todo) => { setTodos(await api().updateTodo({ ...t, pinned: !t.pinned })); };
-  const toggleDone = async (t: Todo) => { setTodos(await api().updateTodo({ ...t, done: true })); };
+  // 完成后先播退场动画再刷新列表，避免条目「啪」地消失
+  const toggleDone = (t: Todo) => {
+    exitThen(t.id, async () => { setTodos(await api().updateTodo({ ...t, done: true })); });
+  };
   const remove = async (t: Todo) => {
     setTodos(await api().deleteTodo(t.id)); setExpanded(null); setShowUndo(true);
     setTimeout(() => setShowUndo(false), 5000);
@@ -532,7 +539,7 @@ export default function Widget() {
           <div className="widget-plan">
             <div className="widget-plan-title">今日安排</div>
             {todayPlan.slice(0, 4).map(item => (
-              <div key={item.id} className="widget-plan-row"><span>{item.time}</span><b>{item.text}</b></div>
+              <div key={item.id} className="widget-plan-row"><span className="widget-plan-meta">{item.meta}</span><b>{item.text}</b></div>
             ))}
           </div>
         )}
@@ -550,7 +557,7 @@ export default function Widget() {
           const isOpen = expanded === t.id;
           return (
             <div key={t.id}
-              className={`widget-todo ${st} ${dragOver === t.id ? 'dragging' : ''} ${isOpen ? 'expanded' : ''}`}
+              className={`widget-todo ${st} ${dragOver === t.id ? 'dragging' : ''} ${isOpen ? 'expanded' : ''} ${isExiting(t.id) ? 'leaving' : ''}`}
               draggable
               onDragStart={() => { dragId.current = t.id; didDrag.current = true; }}
               onDragEnd={() => { dragId.current = null; setDragOver(null); setTimeout(() => { didDrag.current = false; }, 50); }}
@@ -658,11 +665,11 @@ export default function Widget() {
       </div>
       <div className="widget-footer">
         {widgetMode === 'pet' && <span><GripIcon size={12} />拖动移动</span>}
-        <span className="widget-credit" role="button" aria-label="查看 GitHub 仓库"
+        <button type="button" className="widget-credit" aria-label="查看 GitHub 仓库"
           title="GitHub · Wmc576/DoList" onClick={() => api().openExternal('https://github.com/Wmc576/DoList')}>
           <GithubIcon size={12} /><span>Leo&Skabq</span>
-        </span>
-        <span className="gear" role="button" aria-label="设置" onClick={() => api().openPanel('settings')}><SettingsIcon size={13} /></span>
+        </button>
+        <button type="button" className="gear" aria-label="设置" onClick={() => api().openPanel('settings')}><SettingsIcon size={13} /></button>
       </div>
       </div>
     </div>

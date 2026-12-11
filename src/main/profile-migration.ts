@@ -3,13 +3,13 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 /**
- * 产品改名（待办提醒 → 校园待办提醒）后，Electron 的 userData 目录会跟着改，
+ * 产品每次改名（待办提醒 → 校园待办提醒 → 智序）后，Electron 的 userData 目录会跟着改，
  * 老用户升级上来会看到「待办全没了」。这里在创建 store 之前把旧目录整体接管，
  * 保证待办、设置、课表、密钥全部原样续用。
  *
  * 必须作为 index.ts 的第一个 import，否则 electron-store 会先按新名字建目录。
  */
-const LEGACY_APP_NAMES = ['待办提醒', 'school-todo-reminder'];
+const LEGACY_APP_NAMES = ['校园待办提醒', '待办提醒', 'school-todo-reminder'];
 
 function adoptLegacyUserData(): void {
   let appData: string;

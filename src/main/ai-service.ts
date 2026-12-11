@@ -32,25 +32,87 @@ export function validateExtractedTodos(parsed: unknown): { items: ExtractedTodo[
   return { items, warnings };
 }
 
+/**
+ * 部分模型不接受 temperature 参数（如使用确定性贪心解码的模型会直接返回 400，
+ * 提示 "omit temperature or set temperature=0"；推理模型同理）。
+ * 命中的「地址+模型」组合在本次进程内记住，后续请求不再带该参数，避免每次都多打一次。
+ */
+const noTemperatureModels = new Set<string>();
+
+function modelKey(settings: Settings): string {
+  return `${(settings.aiBaseUrl || '').trim()}|${(settings.aiModel || '').trim()}`;
+}
+
+/** 是否为「不支持 temperature」的 4xx：只有明确点名该参数的才降级重试，避免掩盖真实错误 */
+export function isTemperatureRejected(status: number, body: string): boolean {
+  if (status !== 400 && status !== 422) return false;
+  return /temperature/i.test(body);
+}
+
+/** 构造请求体；是否携带 temperature 可切换，便于对不支持的模型降级重试 */
+export function buildChatBody(settings: Settings, messages: unknown[], withTemperature: boolean): Record<string, unknown> {
+  const body: Record<string, unknown> = { model: settings.aiModel, messages };
+  if (withTemperature) body.temperature = 0.2;
+  return body;
+}
+
+/** 把服务端返回的 JSON/纯文本错误压成一句可读的话，避免整段 JSON 糊在界面上 */
+function describeAiError(status: number, body: string): string {
+  let detail = '';
+  try {
+    const parsed = JSON.parse(body);
+    const raw = parsed?.error?.message ?? parsed?.message ?? parsed?.error ?? parsed?.msg ?? '';
+    detail = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  } catch {
+    detail = body;
+  }
+  detail = String(detail || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  const prefix = `AI 服务返回 ${status}`;
+  if (status === 401) return `${prefix}：密钥无效或已过期${detail ? '（' + detail + '）' : ''}`;
+  if (status === 403) return `${prefix}：没有访问权限，可能未开通该模型${detail ? '（' + detail + '）' : ''}`;
+  if (status === 404) return `${prefix}：接口地址或模型名称不存在，请确认地址末尾为 /v1${detail ? '（' + detail + '）' : ''}`;
+  if (status === 429) return `${prefix}：请求过于频繁或额度不足${detail ? '（' + detail + '）' : ''}`;
+  return detail ? `${prefix}：${detail}` : prefix;
+}
+
+/** 单次 POST，自建超时；响应头到达即清定时器，避免读完 body 后被误判超时 */
+async function postChat(settings: Settings, body: unknown, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(`${settings.aiBaseUrl.replace(/\/$/, '')}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${settings.aiApiKey}`,
+      },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function callAI(settings: Settings, messages: any[], timeoutMs = 15000, retries = 1): Promise<string> {
   if (!settings.aiApiKey) throw new Error('尚未配置 AI 密钥，请在设置中填写');
+  const key = modelKey(settings);
+  let withTemperature = !noTemperatureModels.has(key);
   let lastError: any;
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const resp = await fetch(`${settings.aiBaseUrl.replace(/\/$/, '')}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${settings.aiApiKey}`,
-        },
-        body: JSON.stringify({ model: settings.aiModel, messages, temperature: 0.2 }),
-        signal: controller.signal,
-      });
+      let resp = await postChat(settings, buildChatBody(settings, messages, withTemperature), timeoutMs);
       if (!resp.ok) {
         const body = await resp.text();
-        throw new Error(`AI 服务调用失败 (${resp.status}): ${body.slice(0, 200)}`);
+        if (withTemperature && isTemperatureRejected(resp.status, body)) {
+          // 该模型不接受 temperature：去掉参数就地重试一次，并记住这个组合
+          withTemperature = false;
+          noTemperatureModels.add(key);
+          resp = await postChat(settings, buildChatBody(settings, messages, false), timeoutMs);
+          if (!resp.ok) throw new Error(describeAiError(resp.status, await resp.text()));
+        } else {
+          throw new Error(describeAiError(resp.status, body));
+        }
       }
       const data = await resp.json();
       return data.choices?.[0]?.message?.content || '';
@@ -58,8 +120,6 @@ async function callAI(settings: Settings, messages: any[], timeoutMs = 15000, re
       lastError = e;
       const retryable = e?.name === 'AbortError' || /5\d\d|timeout|network/i.test(String(e?.message || e));
       if (!retryable || attempt === retries) break;
-    } finally {
-      clearTimeout(timer);
     }
   }
   throw lastError || new Error('AI 服务调用失败');
@@ -84,14 +144,13 @@ export async function testConnection(settings: Settings): Promise<{ ok: boolean;
     return { ok: true, message: '连接正常 · ' + model + ' · ' + latencyMs + 'ms' + (text.trim() ? '' : '（返回为空，模型可用但响应异常）'), latencyMs };
   } catch (e: any) {
     const latencyMs = Date.now() - startedAt;
-    const raw = String(e?.message || e || '');
-    let hint = raw;
-    if (/401|unauthorized|invalid.*key/i.test(raw)) hint = '密钥无效或已过期（401）';
-    else if (/404/.test(raw)) hint = '接口地址或模型名称不存在（404），请确认地址末尾为 /v1';
-    else if (/403/.test(raw)) hint = '没有访问权限（403），可能未开通该模型';
-    else if (/429/.test(raw)) hint = '请求过于频繁或额度不足（429）';
-    else if (/AbortError|timeout/i.test(raw)) hint = '连接超时，请检查网络或代理';
-    else if (/ENOTFOUND|ECONNREFUSED|fetch failed/i.test(raw)) hint = '无法连接该地址，请检查网络或地址拼写';
+    const raw = String(e?.message || e || '').trim();
+    let hint = raw || '测试失败';
+    // callAI 已把 4xx/5xx 整理成中文；这里只兜住网络层与超时
+    if (!/^AI 服务返回/.test(hint)) {
+      if (/AbortError|timeout/i.test(raw)) hint = '连接超时，请检查网络或代理';
+      else if (/ENOTFOUND|ECONNREFUSED|ECONNRESET|fetch failed|network/i.test(raw)) hint = '无法连接该地址，请检查网络、代理或地址拼写';
+    }
     return { ok: false, message: hint, latencyMs };
   }
 }
@@ -167,4 +226,85 @@ export async function parseCalendar(settings: Settings, text: string): Promise<C
       note: String(w.note || ''),
     })).filter((w: any) => /^\d{4}-\d{2}-\d{2}$/.test(w.startDate) && /^\d{4}-\d{2}-\d{2}$/.test(w.endDate)),
   };
+}
+
+/** AI 返回的课表/排班结构校验：字段不合法就整条丢弃，交给调用方降级到本地解析 */
+export function validateScheduleFromAI(parsed: unknown, type: 'course' | 'shift', periods: string[]): { entries: any[]; warnings: string[] } {
+  const warnings: string[] = [];
+  const raw = (parsed as any)?.entries;
+  if (!Array.isArray(raw)) throw new Error('AI 返回格式异常：entries 不是数组');
+  const entries: any[] = [];
+  raw.forEach((item: any, index: number) => {
+    const title = String(item?.title || item?.course || item?.shift || '').trim();
+    if (!title) { warnings.push(`第 ${index + 1} 条缺少名称`); return; }
+    if (type === 'course') {
+      const day = Number(item?.day);
+      const period = Number(item?.period);
+      if (!(day >= 1 && day <= 7)) { warnings.push(`第 ${index + 1} 条星期越界`); return; }
+      if (!(period >= 1 && period <= periods.length)) { warnings.push(`第 ${index + 1} 条节次越界`); return; }
+      entries.push({
+        id: `course-${Date.now()}-${index}`,
+        day, period, title: title.slice(0, 40),
+        time: String(item?.time || '').slice(0, 40) || undefined,
+        location: String(item?.location || '').slice(0, 40) || undefined,
+        teacher: String(item?.teacher || '').slice(0, 40) || undefined,
+        weeks: String(item?.weeks || '').slice(0, 40) || undefined,
+      });
+    } else {
+      const date = String(item?.date || '');
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { warnings.push(`第 ${index + 1} 条日期不合法`); return; }
+      const employee = String(item?.employee || item?.name || '').trim();
+      if (!employee) { warnings.push(`第 ${index + 1} 条缺少成员`); return; }
+      entries.push({
+        id: `shift-${Date.now()}-${index}`,
+        date, employee: employee.slice(0, 20), shift: title.slice(0, 20),
+        time: String(item?.time || '').slice(0, 40) || undefined,
+        note: String(item?.note || '').slice(0, 80) || undefined,
+      });
+    }
+  });
+  return { entries, warnings };
+}
+
+/** 去掉同一天同一节次 / 同一人同一天的重复项，AI 经常把合并单元格重复输出 */
+export function dedupeScheduleEntries<T extends Record<string, any>>(entries: T[], type: 'course' | 'shift'): T[] {
+  const seen = new Set<string>();
+  return entries.filter(e => {
+    const key = type === 'course' ? `${e.day}|${e.period}|${e.title}` : `${e.date}|${e.employee}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** 让 AI 把任意表格/图片文字整理成课表条目；失败时抛错，由调用方回退到本地解析 */
+export async function parseCourseSchedule(settings: Settings, text: string, periodLabels: string[]): Promise<any[]> {
+  const normalized = normalizeInputText(text).slice(0, 12000);
+  const result = await callAI(settings, [
+    {
+      role: 'user',
+      content: `下面是一份课程表文本（可能来自 Excel 粘贴、PDF 或截图识别，列顺序和表头都不固定）。请解析成课程条目。` +
+        `节次列可用序号 1..${periodLabels.length} 表示，从第 1 节开始。` +
+        `返回 JSON：{"entries":[{"day":1,"period":1,"title":"课程名","location":"地点","teacher":"老师","time":"时间","weeks":"周次"}]}。` +
+        `day 为 1=周一 ... 7=周日。只返回 JSON。无法确定的字段用空字符串。\n\n课程表文本：\n${normalized}`,
+    },
+  ]);
+  const parsed = JSON.parse(cleanJson(result));
+  return validateScheduleFromAI(parsed, 'course', periodLabels).entries;
+}
+
+/** 让 AI 把排班表文本整理成班次条目 */
+export async function parseShiftSchedule(settings: Settings, text: string): Promise<any[]> {
+  const normalized = normalizeInputText(text).slice(0, 12000);
+  const today = localToday();
+  const result = await callAI(settings, [
+    {
+      role: 'user',
+      content: `今天是 ${today}。下面是一份排班表文本（可能来自 Excel 粘贴、PDF 或截图识别，可能是“员工为行、日期为列”，也可能是转置或“日期 成员 班次”的长表）。` +
+        `请逐格解析成班次条目。返回 JSON：{"entries":[{"date":"YYYY-MM-DD","employee":"姓名","shift":"早班","time":"08:00-16:00","note":"备注"}]}。` +
+        `日期必须补全为 YYYY-MM-DD；没有年份时用离今天最近的那一年。休息/休假也要作为条目保留。只返回 JSON。\n\n排班表文本：\n${normalized}`,
+    },
+  ]);
+  const parsed = JSON.parse(cleanJson(result));
+  return validateScheduleFromAI(parsed, 'shift', []).entries;
 }

@@ -13,7 +13,15 @@ import { buildIcs, mergeBackup, replaceBackup } from './backup-service';
 import { captureDisplay } from './capture-service';
 import { playReminderSound, systemNotify } from './reminder-service';
 import { currentWeekInfo } from './calendar-service';
-import { extractTodos as aiExtractTodos, parseCalendar as aiParseCalendar, recognizeImageText, testConnection as aiTestConnection } from './ai-service';
+import {
+  extractTodos as aiExtractTodos,
+  parseCalendar as aiParseCalendar,
+  recognizeImageText,
+  testConnection as aiTestConnection,
+  parseCourseSchedule as aiParseCourseSchedule,
+  parseShiftSchedule as aiParseShiftSchedule,
+  dedupeScheduleEntries,
+} from './ai-service';
 import { extractPdfText } from './pdf-service';
 import { cleanOcrTemp, recognizeImage } from './ocr-service';
 import { parseCalendarLocally } from './local-calendar';
@@ -21,7 +29,7 @@ import { startGlobalInput, stopGlobalInput, type GlobalMouseEvent } from './glob
 import { hardenWindow, installPermissionPolicies, openExternalSafe, secureWebPreferences } from './security';
 import { sheetToTsv } from './sheet-rows';
 import { parseScheduleText } from '../shared/schedule';
-import { parseShiftText } from '../shared/shift-schedule';
+import { looksUnreliableCourse, looksUnreliableShift, parseShiftText } from '../shared/shift-schedule';
 import { parseTodosPipeline, fuseTodos } from '../shared/nlp-pipeline';
 import * as XLSX from 'xlsx';
 import { CATEGORIES, WIDGET_WIDTHS, daysLeft, type Priority, type ScheduleType, type Todo } from '../shared/types';
@@ -203,7 +211,7 @@ function createTray() {
   const iconPath = path.join(__dirname, '../../assets/tray.png');
   const icon = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath) : nativeImage.createEmpty();
   tray = new Tray(icon);
-  tray.setToolTip('校园待办提醒');
+  tray.setToolTip('智序');
   tray.on('click', () => createPanel());
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: '打开管理面板', click: () => createPanel() },
@@ -877,7 +885,7 @@ function setupIPC() {
   ipcMain.handle(IPC.clearNotifications, () => { saveNotifications([]); return true; });
   ipcMain.handle(IPC.markNotificationHandled, (_e, id) => markNotificationHandled(id));
   ipcMain.handle(IPC.exportLogs, async () => {
-    const r = await dialog.showSaveDialog({ defaultPath: '校园待办提醒-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
+    const r = await dialog.showSaveDialog({ defaultPath: '智序-日志.txt', filters: [{ name: 'Text', extensions: ['txt'] }] });
     if (r.canceled || !r.filePath) return false;
     fs.copyFileSync(getLogPath(), r.filePath); return true;
   });
@@ -908,7 +916,7 @@ function setupIPC() {
     if (keepData) {
       try {
         const stamp = new Date().toISOString().slice(0, 10);
-        const backupPath = path.join(app.getPath('desktop'), `校园待办提醒-卸载备份-${stamp}.json`);
+        const backupPath = path.join(app.getPath('desktop'), `智序-卸载备份-${stamp}.json`);
         fs.writeFileSync(backupPath, JSON.stringify(exportAll(), null, 2), 'utf-8');
         logEvent('INFO', 'uninstall backup written', { backupPath });
       } catch (e: unknown) {
@@ -951,7 +959,7 @@ function setupIPC() {
     // 改名前后可能各留一份目录，彻底卸载时一并清掉
     const wipeDirs = [
       dataDir,
-      ...['校园待办提醒', '待办提醒'].map(n => path.join(process.env.LOCALAPPDATA || '', n)),
+      ...['智序', '校园待办提醒', '待办提醒'].map(n => path.join(process.env.LOCALAPPDATA || '', n)),
       ...['待办提醒', 'school-todo-reminder'].map(n => path.join(app.getPath('appData'), n)),
     ];
     setTimeout(() => {
@@ -1017,7 +1025,7 @@ function setupIPC() {
   ipcMain.handle(IPC.setSchedule, (_e, schedule) => { saveSchedule(schedule); return schedule; });
   ipcMain.handle(IPC.getShiftSchedule, () => getShiftSchedule());
   ipcMain.handle(IPC.setShiftSchedule, (_e, schedule) => { saveShiftSchedule(schedule); return schedule; });
-  ipcMain.handle(IPC.importScheduleFile, async () => {
+  ipcMain.handle(IPC.importScheduleFile, async (_e, options?: { ai?: boolean }) => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       filters: [
@@ -1027,17 +1035,33 @@ function setupIPC() {
     if (result.canceled || !result.filePaths[0]) return null;
     try {
       const { text, hint } = await readScheduleSource(result.filePaths[0]);
-      const schedule = parseScheduleText(text, hint);
+      // 先走本地规则解析；结果为空时，只要配了 AI 就用 AI 兜底
+      let schedule = parseScheduleText(text, hint === 'shift' ? 'course' : hint);
       schedule.type = 'course';
       schedule.sourcePath = result.filePaths[0];
+      const settings = getSettings();
+      const aiReady = !!(settings.aiApiKey && settings.aiBaseUrl && settings.aiModel);
+      if (options?.ai !== false && aiReady && looksUnreliableCourse(schedule, text)) {
+        try {
+          const entries = dedupeScheduleEntries(await aiParseCourseSchedule(settings, text, schedule.periods), 'course');
+          if (entries.length) {
+            schedule.entries = entries;
+            schedule.importedAt = Date.now();
+            schedule.parserVersion = 3;
+            logEvent('INFO', 'course import via ai', { entries: entries.length });
+          }
+        } catch (aiError: any) {
+          logEvent('WARN', 'course import ai fallback failed', { message: String(aiError?.message || aiError) });
+        }
+      }
       saveSchedule(schedule);
       return schedule;
     } catch (e: any) {
-      throw new Error(`课表/排班表导入失败：${e?.message || '未知错误'}`);
+      throw new Error(`课表导入失败：${e?.message || '未知错误'}`);
     }
   });
 
-  ipcMain.handle(IPC.importShiftFile, async () => {
+  ipcMain.handle(IPC.importShiftFile, async (_e, options?: { ai?: boolean }) => {
     const result = await dialog.showOpenDialog({
       properties: ['openFile'],
       filters: [{ name: '排班表', extensions: ['xlsx', 'xls', 'csv', 'txt', 'pdf', 'png', 'jpg', 'jpeg', 'bmp', 'webp'] }],
@@ -1045,8 +1069,28 @@ function setupIPC() {
     if (result.canceled || !result.filePaths[0]) return null;
     try {
       const { text } = await readScheduleSource(result.filePaths[0]);
-      const schedule = parseShiftText(text);
+      const baseName = path.basename(result.filePaths[0]).replace(/\.[^.]+$/, '');
+      let schedule = parseShiftText(text, new Date(), baseName);
       schedule.sourcePath = result.filePaths[0];
+      const settings = getSettings();
+      const aiReady = !!(settings.aiApiKey && settings.aiBaseUrl && settings.aiModel);
+      if (options?.ai !== false && aiReady && looksUnreliableShift(schedule, text)) {
+        try {
+          const entries = dedupeScheduleEntries(await aiParseShiftSchedule(settings, text), 'shift');
+          if (entries.length) {
+            schedule = {
+              ...schedule,
+              entries,
+              members: [...new Set(entries.map(e => e.employee))],
+              importedAt: Date.now(),
+              parserVersion: 3,
+            };
+            logEvent('INFO', 'shift import via ai', { entries: entries.length });
+          }
+        } catch (aiError: any) {
+          logEvent('WARN', 'shift import ai fallback failed', { message: String(aiError?.message || aiError) });
+        }
+      }
       saveShiftSchedule(schedule);
       return schedule;
     } catch (e: any) {

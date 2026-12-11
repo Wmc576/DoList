@@ -61,7 +61,7 @@
         "releaseType": "release"
       }
     ],
-    "productName": "校园待办提醒",
+    "productName": "智序",
     "files": [
       "dist/main/**/*",
       "dist/renderer/**/*",
@@ -121,7 +121,7 @@
     "win": {
       "target": "nsis",
       "icon": "assets/icon.ico",
-      "executableName": "校园待办提醒"
+      "executableName": "智序"
     },
     "nsis": {
       "oneClick": false,
@@ -129,7 +129,7 @@
       "createDesktopShortcut": false,
       "include": "build/installer.nsh"
     },
-    "artifactName": "Dolist-Setup-${version}.${ext}",
+    "artifactName": "智序-Setup-${version}.${ext}",
     "electronLanguages": [
       "zh-CN",
       "en-US"

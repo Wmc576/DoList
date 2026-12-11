@@ -53,8 +53,12 @@ export default function ScheduleView({ schedule, onReload, inSemester = true }: 
     try {
       const result = await api().importScheduleFile();
       if (!result) { setMsg(''); return; }
-      setMsg(`已导入 ${result.entries.length} 条${result.type === 'course' ? '课程' : '班次'}`);
       onReload();
+      if (!result.entries.length) {
+        setMsg('没识别出课程：请确认表格含「周一~周日」表头和节次列；已配置 AI 时会自动再试一次');
+        return;
+      }
+      setMsg(`已导入 ${result.entries.length} 条${result.type === 'course' ? '课程' : '班次'}`);
     } catch (e: any) {
       setMsg(e?.message || t('scheduleImportFailed'));
     }

@@ -21,6 +21,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
   const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
   const [msg, setMsg] = useState('');
   const [confirmMember, setConfirmMember] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<{ title: string; message: string; danger?: boolean; confirmText?: string; run(): void | Promise<void> } | null>(null);
   const [memberName, setMemberName] = useState('');
   const [draft, setDraft] = useState<ShiftEntry | null>(null);
   const [bulk, setBulk] = useState({ employee: '', from: iso(today.getFullYear(), today.getMonth(), 1), to: iso(today.getFullYear(), today.getMonth(), 7), shift: '早班', time: '' });
@@ -46,8 +47,31 @@ export default function ShiftView({ schedule, onReload }: Props) {
   const save = async (next: ShiftData) => { await api().setShiftSchedule({ ...next, type: 'shift' }); onReload(); };
 
   const importFile = async () => {
-    const result = await api().importShiftFile();
-    if (result) setMsg('排班表导入成功');
+    try {
+      const result = await api().importShiftFile();
+      if (!result) return;
+      onReload();
+      if (!result.entries.length) {
+        setMsg('没识别出班次：表格里要有姓名和日期（或 1~31 的日号）；已配置 AI 时会自动再试一次');
+        return;
+      }
+      setMsg(`排班表导入成功：${result.entries.length} 条 · ${result.members.length} 人`);
+    } catch (e: any) {
+      setMsg(String(e?.message || '排班表导入失败'));
+    }
+  };
+
+  const clearAll = () => {
+    setConfirm({
+      title: '清空当前排班表？',
+      message: '将移除全部成员和班次，课表不受影响。此操作不可撤销。',
+      danger: true,
+      confirmText: '清空排班表',
+      run: async () => {
+        await save({ ...data, members: [], entries: [] });
+        setMsg('排班表已清空');
+      },
+    });
   };
 
   const addMember = async () => {
@@ -118,6 +142,7 @@ export default function ShiftView({ schedule, onReload }: Props) {
         <h2>{data.name}</h2>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <button className="btn btn-ghost" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={exportCsv}><DownloadIcon size={14} />导出 CSV</button>
+          <button className="btn btn-ghost" onClick={clearAll} disabled={!data.entries.length && !members.length}>清空</button>
           <button className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: 6 }} onClick={importFile}><UploadIcon size={14} />导入排班表</button>
         </div>
       </div>
@@ -201,6 +226,16 @@ export default function ShiftView({ schedule, onReload }: Props) {
           confirmText="移除"
           onCancel={() => setConfirmMember(null)}
           onConfirm={() => removeMember(confirmMember)}
+        />
+      )}
+      {confirm && (
+        <ConfirmDialog
+          title={confirm.title}
+          message={confirm.message}
+          danger={confirm.danger}
+          confirmText={confirm.confirmText}
+          onCancel={() => setConfirm(null)}
+          onConfirm={async () => { const run = confirm.run; setConfirm(null); await run(); }}
         />
       )}
     </>

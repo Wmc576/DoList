@@ -2,7 +2,7 @@ import type { Locale } from './types';
 
 const dict: Record<Locale, Record<string, string>> = {
   'zh-CN': {
-    appTitle: '校园待办提醒', todos: '我的待办', smart: '智能录入', calendar: '校历', settings: '设置', notifications: '提醒历史',
+    appTitle: '智序', todos: '我的待办', smart: '智能录入', calendar: '校历', settings: '设置', notifications: '提醒历史',
     add: '新建事项', addShort: '添加', title: '事项标题', dueDate: '截止日期', category: '分类', priority: '优先级',
     repeat: '重复', none: '不重复', daily: '每天', weekly: '每周', monthly: '每月', note: '备注', subtasks: '子任务',
     today: '今日聚焦', todayFocus: '今天要做（含逾期）', all: '全部', week: '本周', overdue: '逾期', done: '已完成',
@@ -16,7 +16,7 @@ const dict: Record<Locale, Record<string, string>> = {
     hotkey: '截图快捷键', realtime: '实时画面截图', dailyReminder: '每日汇总提醒', weeklyReminder: '每周汇总提醒', critical: '临界提醒（按事项）', popup: '弹窗提醒',
     repeatReminder: '提醒重复', interval: '重复间隔（分钟）', sound: '提示音', volume: '音量', systemTask: '系统计划任务提醒',
     changeCalendar: '更换计划表', autoLaunch: '开机自启动', backup: '数据备份', export: '导出备份', import: '导入恢复', exportIcs: '导出 ICS', exportLogs: '导出日志', update: '检查更新',
-    resetDefault: '恢复默认', saveSettings: '保存设置', onboarding: '欢迎使用校园待办提醒', startUse: '开始使用',
+    resetDefault: '恢复默认', saveSettings: '保存设置', onboarding: '欢迎使用智序', startUse: '开始使用',
     welcome1: '一键智能扫描', welcome1Text: '点击小窗的"智能扫描"，框选工作通知，自动识别文字并提取事项。',
     welcome2: '固定重要卡片', welcome2Text: '点卡片上的图钉，把最重要的事项固定到桌面小窗；卡片可拖动排序、展开查看详情。',
     welcome3: '切换主题与背景', welcome3Text: '点小窗右上角调色板切换 7 套纯色主题（含夜读黑）；设置里还能选自定义图片背景、提醒和开机自启。',

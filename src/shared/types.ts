@@ -103,7 +103,7 @@ export interface ScheduleData {
   parserVersion?: number;
 }
 
-export type BackgroundStyle = 'frost' | 'warm' | 'mint' | 'dusk' | 'ocean' | 'rose' | 'night' | 'custom';
+export type BackgroundStyle = 'frost' | 'warm' | 'mint' | 'dusk' | 'ocean' | 'rose' | 'night' | 'paper' | 'custom';
 export type Density = 'compact' | 'standard';
 export type WidgetSize = 'standard' | 'wide';
 export type WidgetMode = 'pet' | 'card';
@@ -268,17 +268,18 @@ export const SCREENSHOT_HOTKEYS = [
 ];
 
 export const BACKGROUND_STYLES: { value: BackgroundStyle; label: string; hint: string }[] = [
-  { value: 'frost', label: '晨雾蓝', hint: '清爽通透的默认风格' },
-  { value: 'warm', label: '暖阳橙', hint: '温暖柔和的橙色调' },
-  { value: 'mint', label: '薄荷绿', hint: '清新护眼的绿色调' },
-  { value: 'dusk', label: '暮色紫', hint: '沉静优雅的紫色调' },
-  { value: 'ocean', label: '深海青', hint: '沉稳清晰的青蓝色调' },
-  { value: 'rose', label: '浅樱粉', hint: '柔和淡雅的粉色调' },
+  { value: 'frost', label: '晴空蓝', hint: '明亮的蓝色，配天空渐变' },
+  { value: 'warm', label: '蜜橘橙', hint: '温暖的橘色，配日落渐变' },
+  { value: 'mint', label: '薄荷绿', hint: '清爽的绿色，配薄荷渐变' },
+  { value: 'dusk', label: '紫藤紫', hint: '饱和的紫色，配暮色渐变' },
+  { value: 'ocean', label: '海盐青', hint: '清透的青蓝，配海面渐变' },
+  { value: 'rose', label: '莓果粉', hint: '鲜明的粉红，配莓果渐变' },
+  { value: 'paper', label: '备课本', hint: '纸张质感，安静不抢眼' },
   { value: 'night', label: '夜读黑', hint: '深色护眼，夜间使用' },
   { value: 'custom', label: '自定义图片', hint: '选择一张图片作为背景' },
 ];
 
-export const WIDGET_THEMES: BackgroundStyle[] = ['frost', 'warm', 'mint', 'dusk', 'ocean', 'rose', 'night'];
+export const WIDGET_THEMES: BackgroundStyle[] = ['frost', 'warm', 'mint', 'dusk', 'ocean', 'rose', 'paper', 'night'];
 
 export const CAT_COATS = [
   { value: 'tuxedo', label: '奶牛猫' }, { value: 'orange', label: '橘猫' },

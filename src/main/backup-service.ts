@@ -9,7 +9,7 @@ function icsEscape(s: string): string {
 export function buildIcs(): string {
   const stamp = new Date().toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
   const todos = getTodos().filter((t) => t.dueDate);
-  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//校园待办提醒//ZH', 'CALSCALE:GREGORIAN'];
+  const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//智序//ZH', 'CALSCALE:GREGORIAN'];
   for (const t of todos) {
     const day = t.dueDate.replace(/-/g, '');
     const desc = [t.note || '', `#${t.category}`, t.priority === 'high' ? '高优先级' : ''].filter(Boolean).join(' | ');

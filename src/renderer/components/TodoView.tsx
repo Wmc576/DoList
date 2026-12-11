@@ -11,6 +11,7 @@ import {
 import { parseQuickAdd } from '../../shared/nlp';
 import { recurrenceLabel } from '../../shared/recurrence';
 import { useI18n } from '../hooks/useI18n';
+import { useExitingItems } from '../hooks/useExitingItems';
 
 type Filter = 'today' | 'all' | 'week' | 'overdue' | 'done';
 
@@ -50,6 +51,7 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
   const [showUndo, setShowUndo] = useState(false);
   const dragId = useRef<string | null>(null);
   const [dragOver, setDragOver] = useState<string | null>(null);
+  const { isExiting, exitThen } = useExitingItems();
 
   const resetForm = () => {
     setTitle(''); setDueDate(''); setCategory('工作'); setPriority('normal');
@@ -142,15 +144,17 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
     dragId.current = null; setDragOver(null); onReload();
   };
 
-  const remove = async (id: string) => {
-    await api().deleteTodo(id); onReload(); setShowUndo(true);
+  const remove = (id: string) => {
+    exitThen(id, async () => { await api().deleteTodo(id); onReload(); });
+    setShowUndo(true);
     setTimeout(() => setShowUndo(false), 5000);
   };
 
   const renderTodoItem = (item: Todo) => {
     const st = statusOf(item);
+    const leaving = isExiting(item.id);
     return (
-      <div key={item.id} className={`todo-item ${st} ${dragOver === item.id ? 'dragging' : ''}`}
+      <div key={item.id} className={`todo-item ${st} ${dragOver === item.id ? 'dragging' : ''} ${leaving ? 'leaving' : ''}`}
         draggable
         onDragStart={() => { dragId.current = item.id; }}
         onDragEnd={() => { dragId.current = null; setDragOver(null); }}
@@ -159,9 +163,11 @@ export default function TodoView({ todos, onReload, focusRef, onDone }: Props) {
         onDrop={e => { e.preventDefault(); reorder(item.id); }}>
         <GripIcon size={14} className="grip" />
         <div className={`todo-check ${item.done ? 'done' : ''}`} role="button" aria-label={t('done')}
-          onClick={async () => {
-            if (!item.done && item.recurrence && item.recurrence !== 'none') { setCompletionTarget(item); return; }
-            await api().updateTodo({ ...item, done: !item.done }); onReload();
+          onClick={() => {
+            if (item.done) { void api().updateTodo({ ...item, done: false }).then(onReload); return; }
+            if (item.recurrence && item.recurrence !== 'none') { setCompletionTarget(item); return; }
+            // 完成时先播退场动画，再刷新列表；取消完成直接切回
+            exitThen(item.id, async () => { await api().updateTodo({ ...item, done: true }); onReload(); });
           }}>{item.done && <CheckIcon size={12} />}</div>
         <div className="todo-main">
           <div className={`todo-title ${item.done ? 'done' : ''}`}>{item.title}</div>

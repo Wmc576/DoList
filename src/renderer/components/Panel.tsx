@@ -101,7 +101,7 @@ export default function Panel() {
 
   return (
     <div className="panel" style={settings?.backgroundStyle === 'custom' && settings.backgroundImage ? {
-      backgroundImage: `linear-gradient(rgba(238,242,247,.86), rgba(238,242,247,.86)), url(${settings.backgroundImage})`,
+      backgroundImage: `linear-gradient(rgba(246,244,239,.88), rgba(246,244,239,.88)), url(${settings.backgroundImage})`,
       backgroundSize: 'cover', backgroundPosition: 'center',
     } : undefined}>
       <div className="titlebar">
@@ -147,7 +147,7 @@ export default function Panel() {
       </div>
       {confirmUninstall && (
         <ConfirmDialog
-          title="卸载校园待办提醒？"
+          title="卸载智序？"
           message="「卸载软件」会连同待办、课表、排班与设置一并删除，且不可恢复，请想清楚再点。若只是暂时不用，请选「保留数据」——它会先在桌面导出一份备份，再保留本地数据，重装后自动接续。"
           danger
           confirmText="卸载并删除全部数据"
