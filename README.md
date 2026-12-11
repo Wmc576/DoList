@@ -7,16 +7,16 @@
 
 ## 当前版本
 
-- **v2.0.0**（2026-12-08）
+- **智序 v2.0.2**（2026-12-11；软件著作权登记版本 V2.0.0）
 - Windows 安装包：[前往 Releases 下载](https://github.com/Wmc576/DoList/releases/latest)
-- 直接下载：[Dolist-Setup-2.0.0.exe](https://github.com/Wmc576/DoList/releases/download/2.0.0/Dolist-Setup-2.0.0.exe)（约 73 MB）
+- 直接下载：[Zhixu-Setup-2.0.0.exe](https://github.com/Wmc576/DoList/releases/download/2.0.2/Zhixu-Setup-2.0.0.exe)（约 73 MB）
 
 安装包为 NSIS 安装程序，安装后会在桌面创建“智序”快捷方式。
 
 > 说明：旧版本曾把安装包直接放在仓库的 `releases/` 目录下，现已改为通过 GitHub Releases 分发。
 > 从 v1.7.0 起的用户可直接下载新版覆盖安装，数据会保留。
 
-## 本版更新（v2.0.0）
+## 本版更新（v2.0.2）
 
 - **软件更名为「智序」**：窗口标题、托盘、桌面快捷方式、计划任务名与导出文件名同步更新；
   升级时自动接管旧版本的数据目录，待办、课表、设置与 API 密钥原样保留。
@@ -60,7 +60,7 @@
 ## 安装
 
 1. 打开 [Releases](https://github.com/Wmc576/DoList/releases/latest) 页面。
-2. 下载最新的 `Dolist-Setup-<版本>.exe`。
+2. 下载最新的 `Zhixu-Setup-<版本>.exe`。
 3. 双击运行，按提示安装。
 4. 安装完成后从桌面快捷方式“智序”启动。
 
